@@ -61,6 +61,20 @@ export function formatarDuracao(segundos: number) {
   return `${total}s`;
 }
 
+/**
+ * Formato de cronômetro: `00:45:12`, contando de zero para cima. Diferente do
+ * `formatarDuracao`, aqui os segundos nunca somem — é o que faz o número
+ * visivelmente andar enquanto o play está ligado.
+ */
+export function formatarCronometro(segundos: number) {
+  const total = Math.max(0, Math.floor(segundos));
+  const horas = Math.floor(total / HORA);
+  const minutos = Math.floor((total % HORA) / MINUTO);
+  const resto = total % MINUTO;
+  const doisDigitos = (n: number) => String(n).padStart(2, "0");
+  return `${doisDigitos(horas)}:${doisDigitos(minutos)}:${doisDigitos(resto)}`;
+}
+
 /** Estimativa em minutos → "4h 30min". */
 export function formatarEstimativa(minutos: number | null) {
   return minutos === null ? null : formatarDuracao(minutos * MINUTO);

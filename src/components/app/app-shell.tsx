@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MenuIcon } from "lucide-react";
 import { Brand } from "@/components/app/brand";
 import { NavLinks } from "@/components/app/nav-links";
+import { CronometroAtivo } from "@/components/app/cronometro-ativo";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { UserMenu } from "@/components/app/user-menu";
 import { Watermark } from "@/components/app/watermark";
@@ -13,13 +14,16 @@ import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker-registra
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import type { User } from "@/lib/types";
+import type { Task, User } from "@/lib/types";
 
 export function AppShell({
   user,
+  cronometro,
   children,
 }: {
   user: User;
+  /** Task que o usuário está cronometrando agora, se houver. */
+  cronometro: Task | null;
   children: React.ReactNode;
 }) {
   // No desktop o menu recolhe para só os ícones; no mobile ele vira um drawer.
@@ -73,7 +77,17 @@ export function AppShell({
             collapsed ? "w-18" : "w-60"
           )}
         >
-          <NavLinks role={user.role} collapsed={collapsed} className="p-3" />
+          {/* O menu ocupa o que sobra e o cronômetro fica colado embaixo. */}
+          <div className="flex h-full flex-col">
+            <NavLinks
+              role={user.role}
+              collapsed={collapsed}
+              className="flex-1 p-3"
+            />
+            <div className="p-3">
+              <CronometroAtivo task={cronometro} collapsed={collapsed} />
+            </div>
+          </div>
         </aside>
 
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
@@ -88,11 +102,16 @@ export function AppShell({
             <Brand />
           </div>
           {/* O Link não desmonta o Sheet, então o drawer fecha na navegação. */}
-          <NavLinks
-            role={user.role}
-            className="p-3"
-            onNavigate={() => setDrawerOpen(false)}
-          />
+          <div className="flex h-[calc(100%-3.5rem)] flex-col">
+            <NavLinks
+              role={user.role}
+              className="flex-1 p-3"
+              onNavigate={() => setDrawerOpen(false)}
+            />
+            <div className="p-3">
+              <CronometroAtivo task={cronometro} />
+            </div>
+          </div>
         </SheetContent>
       </Sheet>
     </div>

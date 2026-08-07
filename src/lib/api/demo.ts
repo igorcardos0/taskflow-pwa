@@ -610,6 +610,30 @@ export async function iniciarCronometro(id: string): Promise<Task> {
   return task;
 }
 
+/**
+ * Cancelar joga fora o tempo desta sessão — é o desfazer de um play apertado
+ * por engano, ou esquecido ligado. Quem quer guardar o tempo usa o parar.
+ */
+export async function cancelarCronometro(id: string): Promise<Task> {
+  const { estado, atual } = await contexto();
+  const task = estado.tasks.find((t) => t.id === id);
+  if (!task) throw naoEncontrada();
+  garantirQuePodeCronometrar(task, atual);
+
+  task.cronometro = null;
+  await salvarEstado(estado);
+
+  return task;
+}
+
+/** A task que o próprio usuário está cronometrando agora. */
+export async function cronometroAtivo(): Promise<Task | null> {
+  const { estado, atual } = await contexto();
+  return (
+    estado.tasks.find((t) => t.cronometro?.usuarioId === atual.id) ?? null
+  );
+}
+
 export async function pararCronometro(id: string): Promise<Task> {
   const { estado, atual } = await contexto();
   const task = estado.tasks.find((t) => t.id === id);

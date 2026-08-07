@@ -9,6 +9,7 @@ import {
   pararCronometroAction,
 } from "@/lib/actions/tasks";
 import {
+  formatarCronometro,
   formatarDuracao,
   formatarEstimativa,
   podeCronometrar,
@@ -58,7 +59,7 @@ const semTique = () => () => {};
  * do navegador no milissegundo, e um número diferente entre render e hidratação
  * seria divergência. Só depois de montar é que o tempo passa a correr.
  */
-function useAgora(ativo: boolean) {
+export function useRelogio(ativo: boolean) {
   return useSyncExternalStore(
     ativo ? inscreverNoRelogio : semTique,
     () => relogio.agora,
@@ -69,7 +70,7 @@ function useAgora(ativo: boolean) {
 /** Tempo do status em que a task está agora, contando ao vivo se estiver rodando. */
 function useTempoDoStatus(task: Task) {
   const rodando = task.cronometro !== null;
-  const agora = useAgora(rodando);
+  const agora = useRelogio(rodando);
 
   if (!ehCronometravel(task.status)) return null;
   // Antes da montagem usa o instante em que o cronômetro começou, o que dá o
@@ -142,7 +143,7 @@ export function CronometroBotao({
           rodando ? "font-medium text-brand" : "text-muted-foreground",
         )}
       >
-        {formatarDuracao(segundos)}
+        {formatarCronometro(segundos)}
         {task.estimativaMinutos !== null && (
           <span className="text-muted-foreground">
             {" / "}
@@ -157,7 +158,7 @@ export function CronometroBotao({
 /** Linha só de leitura, para onde não cabe o botão (a visão em lista). */
 export function TempoResumo({ task }: { task: Task }) {
   const rodando = task.cronometro !== null;
-  const agora = useAgora(rodando);
+  const agora = useRelogio(rodando);
   const trabalhado = segundosTrabalhados(task, agora ?? 0);
 
   if (trabalhado === 0 && task.estimativaMinutos === null) {
@@ -168,7 +169,7 @@ export function TempoResumo({ task }: { task: Task }) {
     <span
       className={cn("font-mono text-xs tabular-nums", rodando && "text-brand")}
     >
-      {formatarDuracao(trabalhado)}
+      {formatarCronometro(trabalhado)}
       {task.estimativaMinutos !== null && (
         <span className="text-muted-foreground">
           {" / "}
@@ -218,7 +219,7 @@ export function TemposDaTask({
   currentUser: User;
 }) {
   const rodando = task.cronometro !== null;
-  const agora = useAgora(rodando);
+  const agora = useRelogio(rodando);
   const referencia = agora ?? new Date(task.atualizadoEm).getTime();
 
   const emAndamento = segundosCronometrados(task, "EM_ANDAMENTO", referencia);
@@ -256,12 +257,12 @@ export function TemposDaTask({
         />
         <LinhaTempo
           rotulo="Em andamento"
-          valor={formatarDuracao(emAndamento)}
+          valor={formatarCronometro(emAndamento)}
           destaque={task.cronometro?.status === "EM_ANDAMENTO"}
         />
         <LinhaTempo
           rotulo="Em revisão"
-          valor={formatarDuracao(emRevisao)}
+          valor={formatarCronometro(emRevisao)}
           destaque={task.cronometro?.status === "EM_REVISAO"}
         />
         {concluida !== null && (
@@ -282,7 +283,8 @@ export function TemposDaTask({
                 estourou && "text-red-600 dark:text-red-400",
               )}
             >
-              {formatarDuracao(trabalhado)} de {formatarEstimativa(estimativa)}
+              {formatarCronometro(trabalhado)} de{" "}
+              {formatarEstimativa(estimativa)}
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-border">

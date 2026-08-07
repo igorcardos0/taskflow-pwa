@@ -76,6 +76,9 @@ function totalDaEstimativa(dados: {
 function revalidarTasks() {
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
+  // O card do cronômetro vive no layout e aparece em toda página: sem
+  // revalidar o layout, pausar a partir de /settings não sumiria com ele.
+  revalidatePath("/", "layout");
 }
 
 export async function createTaskAction(
@@ -184,6 +187,20 @@ export async function pararCronometroAction(
 ): Promise<ResultadoAcao> {
   try {
     await api.pararCronometro(taskId);
+  } catch (erro) {
+    return { ok: false, mensagem: mensagemDe(erro) };
+  }
+
+  revalidarTasks();
+  return { ok: true };
+}
+
+/** Descarta o tempo da sessão em curso — o contrário do parar, que soma. */
+export async function cancelarCronometroAction(
+  taskId: string
+): Promise<ResultadoAcao> {
+  try {
+    await api.cancelarCronometro(taskId);
   } catch (erro) {
     return { ok: false, mensagem: mensagemDe(erro) };
   }

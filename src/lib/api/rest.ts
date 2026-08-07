@@ -178,6 +178,20 @@ export function pararCronometro(id: string) {
   return apiFetch<Task>(`/tasks/${id}/cronometro/parar`, { method: "POST" });
 }
 
+/** Cancelar descarta o tempo desta sessão; parar é que soma. */
+export function cancelarCronometro(id: string) {
+  return apiFetch<Task>(`/tasks/${id}/cronometro`, { method: "DELETE" });
+}
+
+/**
+ * A task que o usuário logado está cronometrando agora, ou `null`. Endpoint
+ * próprio porque o card do menu aparece em toda página — carregar o board
+ * inteiro só para saber isso seria caro.
+ */
+export function cronometroAtivo() {
+  return apiFetch<Task | null>("/tasks/cronometro-ativo");
+}
+
 export function updateTaskStatus(id: string, status: Status) {
   return apiFetch<Task>(`/tasks/${id}/status`, {
     method: "PATCH",
