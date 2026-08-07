@@ -1,36 +1,103 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lusa Task Flow
 
-## Getting Started
+Gestão de tarefas para os sites de arrecadação da LUSA.
 
-First, run the development server:
+Duas peças no mesmo repositório:
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+| Pasta | O que é |
+| --- | --- |
+| raiz (`src/`) | Frontend Next.js 16 (App Router, React 19). É também um **PWA instalável**. |
+| `api/` | Backend NestJS 11 + Prisma + MySQL 8. Projeto independente, com `package.json` e `tsconfig` próprios. |
+
+O navegador fala **só com o Next**. Quem conversa com a API é o servidor do Next,
+repassando o mesmo JWT que está no cookie `httpOnly` (padrão BFF). Assim o token
+nunca fica exposto a JavaScript e não há CORS com credenciais no caminho.
+
+```
+Browser ──cookie httpOnly──> Next (server actions / RSC)
+                               │  Authorization: Bearer <mesmo JWT>
+                               ▼
+                        NestJS API ──> MySQL
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Pré-requisitos
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Node.js 20+ (testado no 24)
+- Docker, para o MySQL de desenvolvimento
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Subindo o projeto
 
-## Learn More
+```bash
+# 1. Dependências
+npm install
+npm run api:install
 
-To learn more about Next.js, take a look at the following resources:
+# 2. Configuração — o MESMO SESSION_SECRET nos dois arquivos
+cp .env.example .env
+cp api/.env.example api/.env
+openssl rand -base64 48        # cole o resultado em SESSION_SECRET nos DOIS
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+# 3. Banco (MySQL 8 em container) + schema + dados iniciais
+npm run db:up
+npm run db:migrate
+npm run db:seed
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# 4. Dois terminais
+npm run api:dev                # API   → http://localhost:3333/api  (docs em /api/docs)
+npm run dev                    # Front → http://localhost:3000
+```
 
-## Deploy on Vercel
+### Contas de teste
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Email | Senha | Papel |
+| --- | --- | --- |
+| `admin@taskflow.local` | `admin123` | Administrador |
+| `dev1@taskflow.local` | `dev123` | Desenvolvedor |
+| `dev2@taskflow.local` | `dev123` | Desenvolvedor |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Push notifications
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` em `api/.env`
+- a **mesma** chave pública em `NEXT_PUBLIC_VAPID_PUBLIC_KEY` no `.env` da raiz
+
+Sem essas variáveis a API sobe normalmente — só o push fica desligado. O opt-in
+fica em **Configurações → Notificações**.
+
+## Testando o PWA
+
+Instalação e push exigem HTTPS (ou `localhost`):
+
+```bash
+npm run dev:https              # https://localhost:3000 com certificado local
+```
+
+Depois, no DevTools → Application: o manifest não pode acusar erro de
+instalabilidade e o service worker precisa estar "activated". No iPhone, push só
+funciona com o app instalado na tela de início (iOS 16.4+).
+
+Para regerar os ícones a partir do kit de marca (`docs/marca/`):
+
+```bash
+npm run icons:gen
+```
+
+## Colocando em produção
+
+O que muda é o `api/.env`:
+
+1. `DATABASE_URL` apontando para o MySQL do servidor.
+2. `SESSION_SECRET` novo e igual ao do `.env` do front.
+3. `CORS_ORIGIN` com o domínio real; `SWAGGER_ENABLED=false`.
+4. `npm --prefix api run prisma:deploy` aplica as migrations (não use
+   `prisma:migrate`, que é de desenvolvimento).
+5. `npm --prefix api run build && npm --prefix api run start:prod`.
+
+O seed é opcional em produção: ele cria as contas de exemplo. Rode uma vez para
+ter o primeiro admin e **troque a senha em seguida**.
+
+Detalhes do contrato HTTP, códigos de erro e decisões de modelagem estão em
+[docs/integracao-api.md](docs/integracao-api.md).

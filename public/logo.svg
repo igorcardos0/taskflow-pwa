@@ -1,0 +1,16 @@
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <!-- Light theme: use leão-dourado -->
+  <g class="light-logo">
+    <image xlink:href="/marca/leao-dourado.png" width="100" height="100" />
+  </g>
+  <!-- Dark theme: use leão-preto -->
+  <g class="dark-logo" style="display: none;">
+    <image xlink:href="/marca/leao-preto.png" width="100" height="100" />
+  </g>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .light-logo { display: none; }
+      .dark-logo { display: block; }
+    }
+  </style>
+</svg>

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // A API é um projeto Nest independente, com eslint/tsconfig próprios.
+    "api/**",
   ]),
 ]);
 

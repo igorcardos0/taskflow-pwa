@@ -3,6 +3,7 @@
 # dependencies
 /node_modules
 /.pnp
+/api
 .pnp.*
 .yarn/*
 !.yarn/patches
@@ -32,6 +33,17 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# ...menos os exemplos: são o contrato de configuração de quem clona o projeto.
+!.env.example
+!api/.env.example
+
+# api (projeto Nest independente — a âncora /node_modules acima não cobre subpastas)
+/api/node_modules
+/api/dist
+/api/generated
+
+# certificados do `next dev --experimental-https`
+/certificates
 
 # vercel
 .vercel

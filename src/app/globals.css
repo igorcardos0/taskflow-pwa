@@ -1,26 +1,253 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-heading: var(--font-sans);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-strong: var(--brand-strong);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/*
+ * Paleta do produto: superfícies azul-petróleo bem dessaturadas + um único
+ * acento areia (`--brand`), usado em estado ativo, foco e marca.
+ * `--primary` é o botão de ação — areia no escuro, quase preto no claro —
+ * enquanto `--brand` mantém o tom areia nos dois temas.
+ */
+:root {
+  --font-sans: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo,
+    monospace;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo,
+    monospace;
+  --background: oklch(0.988 0.002 250);
+  --foreground: oklch(0.21 0.012 255);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.012 255);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.012 255);
+  --primary: oklch(0.235 0.014 255);
+  --primary-foreground: oklch(0.985 0.002 250);
+  --secondary: oklch(0.958 0.003 250);
+  --secondary-foreground: oklch(0.235 0.014 255);
+  --muted: oklch(0.962 0.003 250);
+  --muted-foreground: oklch(0.525 0.012 255);
+  --accent: oklch(0.955 0.006 250);
+  --accent-foreground: oklch(0.235 0.014 255);
+  --brand: oklch(0.825 0.062 74);
+  --brand-foreground: oklch(0.29 0.028 68);
+  --brand-muted: oklch(0.95 0.024 76);
+  /* Versão legível do acento para texto/ícone — o areia puro some no branco. */
+  --brand-strong: oklch(0.5 0.068 66);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.902 0.004 250);
+  --input: oklch(0.902 0.004 250);
+  --ring: oklch(0.74 0.068 74);
+  --chart-1: oklch(0.825 0.062 74);
+  --chart-2: oklch(0.745 0.062 74);
+  --chart-3: oklch(0.665 0.058 72);
+  --chart-4: oklch(0.585 0.05 70);
+  --chart-5: oklch(0.5 0.042 68);
+  --radius: 0.5rem;
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.21 0.012 255);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: var(--brand-foreground);
+  --sidebar-accent: oklch(0.958 0.003 250);
+  --sidebar-accent-foreground: oklch(0.235 0.014 255);
+  --sidebar-border: oklch(0.912 0.004 250);
+  --sidebar-ring: oklch(0.74 0.068 74);
+}
+
+.dark {
+  --background: oklch(0.158 0.017 250);
+  --foreground: oklch(0.955 0.006 250);
+  --card: oklch(0.192 0.019 250);
+  --card-foreground: oklch(0.955 0.006 250);
+  --popover: oklch(0.205 0.02 250);
+  --popover-foreground: oklch(0.955 0.006 250);
+  --primary: oklch(0.79 0.06 75);
+  --primary-foreground: oklch(0.19 0.02 250);
+  --secondary: oklch(0.245 0.021 250);
+  --secondary-foreground: oklch(0.955 0.006 250);
+  --muted: oklch(0.245 0.021 250);
+  --muted-foreground: oklch(0.705 0.028 245);
+  --accent: oklch(0.265 0.022 250);
+  --accent-foreground: oklch(0.955 0.006 250);
+  --brand: oklch(0.755 0.065 74);
+  --brand-foreground: oklch(0.19 0.02 250);
+  --brand-muted: oklch(0.3 0.032 70);
+  --brand-strong: oklch(0.8 0.062 74);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(0.295 0.022 250);
+  --input: oklch(0.315 0.022 250);
+  --ring: oklch(0.62 0.06 74);
+  --chart-1: oklch(0.825 0.062 74);
+  --chart-2: oklch(0.745 0.062 74);
+  --chart-3: oklch(0.665 0.058 72);
+  --chart-4: oklch(0.585 0.05 70);
+  --chart-5: oklch(0.5 0.042 68);
+  --sidebar: oklch(0.168 0.018 250);
+  --sidebar-foreground: oklch(0.955 0.006 250);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: var(--brand-foreground);
+  --sidebar-accent: oklch(0.245 0.021 250);
+  --sidebar-accent-foreground: oklch(0.955 0.006 250);
+  --sidebar-border: oklch(0.275 0.022 250);
+  --sidebar-ring: oklch(0.62 0.06 74);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  /* A fonte é monoespaçada em toda a interface, então os títulos ganham peso
+   * e tracking negativo para não ficarem largos demais. */
+  h1,
+  h2,
+  h3 {
+    @apply font-heading tracking-tight;
+  }
+  ::selection {
+    background-color: color-mix(in oklch, var(--brand) 40%, transparent);
+    color: var(--foreground);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* --------------------------------------------------------------------------
+ * Animações da tela de entrada (`components/app/login-loader.tsx`).
+ *
+ * O leão surge quando a barra fecha em 100% e depois se desfaz em pó: a máscara
+ * radial encolhe (erode a arte de fora para dentro) enquanto o desfoque e a
+ * deriva para cima levam o que sobrou. As partículas são um segundo plano, com
+ * trajetória vinda de `--dx`/`--dy` para cada uma sair num rumo diferente.
+ * ----------------------------------------------------------------------- */
+
+@keyframes brand-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes brand-dust {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+    mask-size: 210% 210%;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14%) scale(1.08);
+    filter: blur(7px);
+    mask-size: 0% 0%;
+  }
+}
+
+@keyframes dust-particle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx), var(--dy), 0) scale(0.3);
+  }
+}
+
+.animate-brand-reveal {
+  animation: brand-reveal 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-brand-dust {
+  /* A máscara sai do centro-baixo do leão, onde fica o corpo da arte. */
+  mask-image: radial-gradient(
+    circle at 50% 58%,
+    #000 42%,
+    rgba(0, 0, 0, 0.45) 68%,
+    transparent 82%
+  );
+  mask-repeat: no-repeat;
+  mask-position: center;
+  animation: brand-dust 1200ms cubic-bezier(0.55, 0, 0.65, 0.4) both;
+}
+
+.animate-dust-particle {
+  animation: dust-particle var(--dur) ease-out var(--delay) both;
+}
+
+/* Quem pediu menos movimento vê só o fade — sem deriva, sem partículas. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-brand-reveal,
+  .animate-brand-dust,
+  .animate-dust-particle {
+    animation-duration: 200ms;
+    animation-timing-function: linear;
+  }
+  .animate-brand-dust {
+    mask-image: none;
+  }
 }

@@ -1,0 +1,164 @@
+"use server";
+
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import * as api from "@/lib/api";
+import { mensagemDe, toFormState } from "@/lib/api/errors";
+import { ROLES } from "@/lib/types";
+import type { ResultadoAcao } from "@/lib/actions/tipos";
+
+const CreateUserSchema = z.object({
+  nome: z.string().trim().min(2, { message: "O nome precisa ter ao menos 2 caracteres." }),
+  email: z.email({ message: "Informe um email válido." }),
+  senha: z.string().min(6, { message: "A senha precisa ter ao menos 6 caracteres." }),
+  role: z.enum(ROLES, { message: "Selecione um papel." }),
+});
+
+const UpdateUserSchema = z.object({
+  nome: z.string().trim().min(2, { message: "O nome precisa ter ao menos 2 caracteres." }),
+  email: z.email({ message: "Informe um email válido." }),
+  role: z.enum(ROLES, { message: "Selecione um papel." }),
+  senha: z
+    .union([
+      z.string().min(6, {
+        message: "A senha precisa ter ao menos 6 caracteres.",
+      }),
+      z.literal(""),
+    ])
+    .optional(),
+});
+
+const ProfileSchema = z.object({
+  nome: z.string().trim().min(2, { message: "O nome precisa ter ao menos 2 caracteres." }),
+});
+
+const ChangePasswordSchema = z
+  .object({
+    senhaAtual: z.string().min(1, { message: "Informe a senha atual." }),
+    novaSenha: z.string().min(6, { message: "A nova senha precisa ter ao menos 6 caracteres." }),
+    confirmarSenha: z.string(),
+  })
+  .refine((data) => data.novaSenha === data.confirmarSenha, {
+    message: "As senhas não coincidem.",
+    path: ["confirmarSenha"],
+  });
+
+export interface UserFormState {
+  error?: string;
+  fieldErrors?: Record<string, string[]>;
+  success?: boolean;
+}
+
+export async function createUserAction(
+  _prevState: UserFormState,
+  formData: FormData
+): Promise<UserFormState> {
+  const parsed = CreateUserSchema.safeParse({
+    nome: formData.get("nome"),
+    email: formData.get("email"),
+    senha: formData.get("senha"),
+    role: formData.get("role"),
+  });
+
+  if (!parsed.success) {
+    return { fieldErrors: parsed.error.flatten().fieldErrors };
+  }
+
+  try {
+    await api.createUser(parsed.data);
+  } catch (erro) {
+    return toFormState(erro);
+  }
+
+  revalidatePath("/team");
+  return { success: true };
+}
+
+export async function updateUserAction(
+  userId: string,
+  _prevState: UserFormState,
+  formData: FormData
+): Promise<UserFormState> {
+  const parsed = UpdateUserSchema.safeParse({
+    nome: formData.get("nome"),
+    email: formData.get("email"),
+    role: formData.get("role"),
+    senha: formData.get("senha") || undefined,
+  });
+
+  if (!parsed.success) {
+    return { fieldErrors: parsed.error.flatten().fieldErrors };
+  }
+
+  try {
+    await api.updateUser(userId, {
+      nome: parsed.data.nome,
+      email: parsed.data.email,
+      role: parsed.data.role,
+      senha: parsed.data.senha || undefined,
+    });
+  } catch (erro) {
+    return toFormState(erro);
+  }
+
+  revalidatePath("/team");
+  return { success: true };
+}
+
+export async function toggleUserActiveAction(
+  userId: string,
+  ativo: boolean
+): Promise<ResultadoAcao> {
+  try {
+    await api.toggleUserAtivo(userId, ativo);
+  } catch (erro) {
+    return { ok: false, mensagem: mensagemDe(erro) };
+  }
+
+  revalidatePath("/team");
+  return { ok: true };
+}
+
+export async function updateProfileAction(
+  _prevState: UserFormState,
+  formData: FormData
+): Promise<UserFormState> {
+  const parsed = ProfileSchema.safeParse({ nome: formData.get("nome") });
+  if (!parsed.success) {
+    return { fieldErrors: parsed.error.flatten().fieldErrors };
+  }
+
+  try {
+    await api.updateProfile(parsed.data.nome);
+  } catch (erro) {
+    return toFormState(erro);
+  }
+
+  revalidatePath("/settings");
+  return { success: true };
+}
+
+export async function changePasswordAction(
+  _prevState: UserFormState,
+  formData: FormData
+): Promise<UserFormState> {
+  const parsed = ChangePasswordSchema.safeParse({
+    senhaAtual: formData.get("senhaAtual"),
+    novaSenha: formData.get("novaSenha"),
+    confirmarSenha: formData.get("confirmarSenha"),
+  });
+
+  if (!parsed.success) {
+    return { fieldErrors: parsed.error.flatten().fieldErrors };
+  }
+
+  try {
+    // A conferência da senha atual é da API — e lá ela busca o usuário pelo id
+    // da sessão, não pelo email do token (que podia estar desatualizado).
+    await api.changePassword(parsed.data.senhaAtual, parsed.data.novaSenha);
+  } catch (erro) {
+    return toFormState(erro);
+  }
+
+  return { success: true };
+}
