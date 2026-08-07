@@ -32,12 +32,31 @@ npm run dev` e pronto — nada de Docker, MySQL ou `.env`.
 
 `NEXT_PUBLIC_DEMO_MODE` vem ligado por padrão e faz `@/lib/api` responder pelo
 backend simulado (`src/lib/api/demo.ts`), com os mesmos dados do seed e as
-mesmas regras de papel do NestJS, guardados na memória do servidor. Reiniciar o
-servidor devolve tudo ao estado inicial, e as push notifications não funcionam
-(dependem da chave VAPID privada, que mora na API).
+mesmas regras de papel do NestJS.
 
-Para falar com a API de verdade, defina `NEXT_PUBLIC_DEMO_MODE=false` no `.env`
-e siga a seção abaixo.
+O estado fica num cookie comprimido (`src/lib/api/demo-estado.ts`), não na
+memória do processo — em hospedagem serverless cada requisição pode cair numa
+instância diferente, e um objeto em módulo faria as alterações sumirem de forma
+aleatória. Como efeito, o sandbox é **por navegador**: duas pessoas testando ao
+mesmo tempo não atrapalham uma à outra. Limpar os cookies volta ao estado
+inicial.
+
+O que não funciona no modo demonstração: push notifications (dependem da chave
+VAPID privada, que mora na API).
+
+### Deploy só do front na Vercel
+
+Importe o repositório e faça deploy — **sem nenhuma variável de ambiente**. O
+preset do Next já cobre build e runtime, e o modo demonstração dispensa
+`SESSION_SECRET` (usa um segredo fixo, já que não há dado real a proteger) e
+`API_URL`. A pasta `api/` não vai junto: ela está no `.gitignore` deste
+repositório.
+
+Quando a API entrar no ar, é só definir `NEXT_PUBLIC_DEMO_MODE=false`,
+`SESSION_SECRET` e `API_URL` no projeto da Vercel — nenhum código muda.
+
+Para desligar o modo demonstração localmente, `NEXT_PUBLIC_DEMO_MODE=false` no
+`.env` e a seção abaixo.
 
 ## Subindo o projeto (com a API)
 
