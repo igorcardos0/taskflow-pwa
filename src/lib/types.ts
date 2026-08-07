@@ -51,12 +51,20 @@ export function ehCronometravel(status: Status): status is StatusCronometravel {
   return (STATUS_CRONOMETRAVEL as readonly Status[]).includes(status);
 }
 
-/** Cronômetro em execução. Um por task: quem trabalha nela se reveza. */
+/**
+ * Sessão de trabalho aberta numa task. Um por task: quem trabalha nela se
+ * reveza.
+ *
+ * Pausar não fecha a sessão — o tempo para de correr, mas a task continua
+ * sendo a que a pessoa está tocando, e segue no card do menu. Quem fecha é o
+ * cancelar (e a conclusão, ou qualquer mudança de status).
+ */
 export interface Cronometro {
   usuarioId: string;
   /** Status em que o play foi apertado — é nele que o tempo será somado. */
   status: StatusCronometravel;
-  desde: string;
+  /** Instante em que voltou a correr; `null` enquanto está pausado. */
+  rodandoDesde: string | null;
 }
 
 export interface Task {

@@ -1,16 +1,23 @@
 "use client";
 
 import { useTransition } from "react";
-import { CheckIcon, PauseIcon, TimerIcon, XIcon } from "lucide-react";
+import { CheckIcon, PauseIcon, PlayIcon, TimerIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useRelogio } from "@/components/tasks/task-cronometro";
 import {
   cancelarCronometroAction,
+  iniciarCronometroAction,
   pararCronometroAction,
   updateTaskStatusAction,
 } from "@/lib/actions/tasks";
-import { formatarCronometro, formatarEstimativa } from "@/lib/task-utils";
+import {
+  estaRodando,
+  formatarCronometro,
+  formatarEstimativa,
+  segundosCronometrados,
+} from "@/lib/task-utils";
+import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types";
 
 /**
@@ -26,18 +33,16 @@ export function CronometroAtivo({
   collapsed?: boolean;
 }) {
   const [pendente, startTransition] = useTransition();
-  const agora = useRelogio(task !== null);
+  const rodando = task !== null && estaRodando(task);
+  const agora = useRelogio(rodando);
 
   if (!task?.cronometro) return null;
 
-  const decorridos =
-    ((agora ?? new Date(task.cronometro.desde).getTime()) -
-      new Date(task.cronometro.desde).getTime()) /
-    1000;
-  const acumulado =
-    task.cronometro.status === "EM_ANDAMENTO"
-      ? task.segundosEmAndamento
-      : task.segundosEmRevisao;
+  const segundos = segundosCronometrados(
+    task,
+    task.cronometro.status,
+    agora ?? 0,
+  );
 
   function executar(
     acao: () => Promise<{ ok: true } | { ok: false; mensagem: string }>,
@@ -50,8 +55,13 @@ export function CronometroAtivo({
     });
   }
 
-  function pausar() {
-    executar(() => pararCronometroAction(task!.id), "Tempo registrado.");
+  function alternar() {
+    if (rodando) {
+      // Pausar não fecha a sessão: o card fica, só muda de cor.
+      executar(() => pararCronometroAction(task!.id), "Tempo registrado.");
+    } else {
+      executar(() => iniciarCronometroAction(task!.id), "Cronômetro retomado.");
+    }
   }
 
   function concluir() {
@@ -63,47 +73,73 @@ export function CronometroAtivo({
     );
   }
 
-  function cancelar() {
+  function fechar() {
+    // Pausado já teve o tempo somado, então não há o que avisar. Rodando, sim:
+    // o que ainda não entrou no acumulado vai embora.
     if (
+      rodando &&
       !confirm(
-        "Cancelar o cronômetro? O tempo desta sessão será descartado — para guardá-lo, use o pausar.",
+        "Cancelar o cronômetro? O tempo desde o último play será descartado — para guardá-lo, use o pausar.",
       )
     ) {
       return;
     }
-    executar(() => cancelarCronometroAction(task!.id), "Cronômetro cancelado.");
+    executar(
+      () => cancelarCronometroAction(task!.id),
+      rodando ? "Cronômetro cancelado." : "Task fechada do menu.",
+    );
   }
 
-  const contador = formatarCronometro(acumulado + decorridos);
+  const contador = formatarCronometro(segundos);
   const estimativa = formatarEstimativa(task.estimativaMinutos);
+
+  // A cor é o que diz o estado: marca da casa correndo, cinza pausado.
+  const moldura = rodando
+    ? "border-brand/40 bg-brand/5"
+    : "border-border bg-muted/60";
+  const acento = rodando ? "text-brand" : "text-muted-foreground";
 
   if (collapsed) {
     return (
-      <div className="flex flex-col items-center gap-1.5 rounded-lg border border-brand/40 bg-brand/5 p-2">
-        <TimerIcon className="size-4 animate-pulse text-brand" />
-        <span className="font-mono text-[0.65rem] tabular-nums text-brand">
+      <div
+        className={cn(
+          "flex flex-col items-center gap-1.5 rounded-lg border p-2",
+          moldura,
+        )}
+      >
+        <TimerIcon className={cn("size-4", acento, rodando && "animate-pulse")} />
+        <span className={cn("font-mono text-[0.65rem] tabular-nums", acento)}>
           {contador}
         </span>
         <Button
-          variant="default"
+          variant={rodando ? "default" : "outline"}
           size="icon-sm"
-          onClick={pausar}
+          onClick={alternar}
           disabled={pendente}
-          title={`Pausar — ${task.titulo}`}
+          title={`${rodando ? "Pausar" : "Retomar"} — ${task.titulo}`}
         >
-          <PauseIcon />
-          <span className="sr-only">Pausar cronômetro</span>
+          {rodando ? <PauseIcon /> : <PlayIcon />}
+          <span className="sr-only">
+            {rodando ? "Pausar cronômetro" : "Retomar cronômetro"}
+          </span>
         </Button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-brand/40 bg-brand/5 p-3">
+    <div className={cn("space-y-2 rounded-xl border p-3", moldura)}>
       <div className="flex items-center gap-1.5">
-        <TimerIcon className="size-3.5 shrink-0 animate-pulse text-brand" />
-        <span className="text-[0.7rem] font-medium tracking-wide text-brand uppercase">
-          Em execução
+        <TimerIcon
+          className={cn("size-3.5 shrink-0", acento, rodando && "animate-pulse")}
+        />
+        <span
+          className={cn(
+            "text-[0.7rem] font-medium tracking-wide uppercase",
+            acento,
+          )}
+        >
+          {rodando ? "Em execução" : "Pausada"}
         </span>
       </div>
 
@@ -112,7 +148,7 @@ export function CronometroAtivo({
       </p>
       <p className="truncate text-xs text-muted-foreground">{task.projeto}</p>
 
-      <p className="font-mono text-xl tabular-nums text-brand">
+      <p className={cn("font-mono text-xl tabular-nums", acento)}>
         {contador}
         {estimativa && (
           <span className="ml-1 font-sans text-xs text-muted-foreground">
@@ -123,14 +159,14 @@ export function CronometroAtivo({
 
       <div className="flex items-center gap-1.5">
         <Button
-          variant="default"
+          variant={rodando ? "default" : "outline"}
           size="sm"
           className="flex-1"
-          onClick={pausar}
+          onClick={alternar}
           disabled={pendente}
         >
-          <PauseIcon />
-          Pausar
+          {rodando ? <PauseIcon /> : <PlayIcon />}
+          {rodando ? "Pausar" : "Retomar"}
         </Button>
         <Button
           variant="outline"
@@ -145,12 +181,18 @@ export function CronometroAtivo({
         <Button
           variant="destructive"
           size="icon-sm"
-          onClick={cancelar}
+          onClick={fechar}
           disabled={pendente}
-          title="Cancelar — descarta o tempo desta sessão"
+          title={
+            rodando
+              ? "Cancelar — descarta o tempo desde o último play"
+              : "Fechar — tira a task do menu"
+          }
         >
           <XIcon />
-          <span className="sr-only">Cancelar cronômetro</span>
+          <span className="sr-only">
+            {rodando ? "Cancelar cronômetro" : "Fechar"}
+          </span>
         </Button>
       </div>
     </div>

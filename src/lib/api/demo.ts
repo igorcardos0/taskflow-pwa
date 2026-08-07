@@ -547,14 +547,19 @@ export async function updateTaskStatus(
 
 // ── Cronômetro ───────────────────────────────────────────────────────────
 
-/** Soma o tempo em curso no balde do status em que o play foi apertado. */
-function encerrarCronometro(task: Task, agora: Date) {
-  if (!task.cronometro) return;
+/**
+ * Soma o tempo em curso no balde do status em que o play foi apertado. Não
+ * mexe na sessão: quem decide se ela fica aberta (pausa) ou fecha (cancelar,
+ * conclusão, mudança de status) é o chamador.
+ */
+function acumularTempo(task: Task, agora: Date) {
+  if (!task.cronometro?.rodandoDesde) return;
 
   const segundos = Math.max(
     0,
     Math.round(
-      (agora.getTime() - new Date(task.cronometro.desde).getTime()) / 1000,
+      (agora.getTime() - new Date(task.cronometro.rodandoDesde).getTime()) /
+        1000,
     ),
   );
   if (task.cronometro.status === "EM_ANDAMENTO") {
@@ -562,6 +567,12 @@ function encerrarCronometro(task: Task, agora: Date) {
   } else {
     task.segundosEmRevisao += segundos;
   }
+  task.cronometro.rodandoDesde = null;
+}
+
+/** Soma o que estava correndo e fecha a sessão. */
+function encerrarCronometro(task: Task, agora: Date) {
+  acumularTempo(task, agora);
   task.cronometro = null;
 }
 
@@ -589,7 +600,7 @@ export async function iniciarCronometro(id: string): Promise<Task> {
       "O cronômetro só roda com a task em andamento ou em revisão.",
     );
   }
-  if (task.cronometro) {
+  if (task.cronometro?.rodandoDesde) {
     const dono = estado.usuarios.find((u) => u.id === task.cronometro?.usuarioId);
     throw new ApiError(
       409,
@@ -600,10 +611,23 @@ export async function iniciarCronometro(id: string): Promise<Task> {
     );
   }
 
+  // Uma task por vez: ligar aqui fecha a sessão que a pessoa tinha aberta em
+  // outra, guardando o tempo dela. Sem isso o card do menu teria que escolher
+  // arbitrariamente qual mostrar.
+  const agora = new Date();
+  for (const outra of estado.tasks) {
+    if (outra.id !== task.id && outra.cronometro?.usuarioId === atual.id) {
+      encerrarCronometro(outra, agora);
+    }
+  }
+
   task.cronometro = {
+    // Quem retoma passa a ser o dono da sessão: é quem está trabalhando agora.
     usuarioId: atual.id,
+    // O balde acompanha o status atual — retomar depois de mover a task para
+    // revisão soma no lugar certo.
     status: task.status,
-    desde: new Date().toISOString(),
+    rodandoDesde: agora.toISOString(),
   };
   await salvarEstado(estado);
 
@@ -611,8 +635,9 @@ export async function iniciarCronometro(id: string): Promise<Task> {
 }
 
 /**
- * Cancelar joga fora o tempo desta sessão — é o desfazer de um play apertado
- * por engano, ou esquecido ligado. Quem quer guardar o tempo usa o parar.
+ * Fecha a sessão e joga fora o tempo que ainda não tinha sido somado — é o
+ * desfazer de um play apertado por engano, ou esquecido ligado. Se já estava
+ * pausada, não há o que descartar: só tira a task do card do menu.
  */
 export async function cancelarCronometro(id: string): Promise<Task> {
   const { estado, atual } = await contexto();
@@ -626,7 +651,7 @@ export async function cancelarCronometro(id: string): Promise<Task> {
   return task;
 }
 
-/** A task que o próprio usuário está cronometrando agora. */
+/** A task que o usuário está tocando agora — rodando ou pausada. */
 export async function cronometroAtivo(): Promise<Task | null> {
   const { estado, atual } = await contexto();
   return (
@@ -640,7 +665,7 @@ export async function pararCronometro(id: string): Promise<Task> {
   if (!task) throw naoEncontrada();
   garantirQuePodeCronometrar(task, atual);
 
-  if (!task.cronometro) {
+  if (!task.cronometro?.rodandoDesde) {
     throw new ApiError(
       409,
       "CRONOMETRO_PARADO",
@@ -648,7 +673,8 @@ export async function pararCronometro(id: string): Promise<Task> {
     );
   }
 
-  encerrarCronometro(task, new Date());
+  // Só pausa: a sessão continua aberta, e a task segue no card do menu.
+  acumularTempo(task, new Date());
   await salvarEstado(estado);
 
   return task;

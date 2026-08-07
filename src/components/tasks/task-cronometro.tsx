@@ -9,6 +9,7 @@ import {
   pararCronometroAction,
 } from "@/lib/actions/tasks";
 import {
+  estaRodando,
   formatarCronometro,
   formatarDuracao,
   formatarEstimativa,
@@ -69,14 +70,17 @@ export function useRelogio(ativo: boolean) {
 
 /** Tempo do status em que a task está agora, contando ao vivo se estiver rodando. */
 function useTempoDoStatus(task: Task) {
-  const rodando = task.cronometro !== null;
-  const agora = useRelogio(rodando);
+  const agora = useRelogio(estaRodando(task));
 
   if (!ehCronometravel(task.status)) return null;
-  // Antes da montagem usa o instante em que o cronômetro começou, o que dá o
-  // acumulado sem a parte em curso — o mesmo número que o servidor renderizou.
+  // Antes da montagem usa o instante em que o cronômetro voltou a correr, o que
+  // dá o acumulado sem a parte em curso — o mesmo número que o servidor
+  // renderizou.
   const referencia =
-    agora ?? (task.cronometro ? new Date(task.cronometro.desde).getTime() : 0);
+    agora ??
+    (task.cronometro?.rodandoDesde
+      ? new Date(task.cronometro.rodandoDesde).getTime()
+      : 0);
   return segundosCronometrados(task, task.status, referencia);
 }
 
@@ -94,7 +98,7 @@ export function CronometroBotao({
 
   if (segundos === null) return null;
 
-  const rodando = task.cronometro !== null;
+  const rodando = estaRodando(task);
   const podeOperar = podeCronometrar(task, currentUser);
   const donoDoCronometro =
     task.cronometro && task.cronometro.usuarioId !== currentUser.id;
@@ -157,7 +161,7 @@ export function CronometroBotao({
 
 /** Linha só de leitura, para onde não cabe o botão (a visão em lista). */
 export function TempoResumo({ task }: { task: Task }) {
-  const rodando = task.cronometro !== null;
+  const rodando = estaRodando(task);
   const agora = useRelogio(rodando);
   const trabalhado = segundosTrabalhados(task, agora ?? 0);
 
@@ -218,7 +222,7 @@ export function TemposDaTask({
   users: User[];
   currentUser: User;
 }) {
-  const rodando = task.cronometro !== null;
+  const rodando = estaRodando(task);
   const agora = useRelogio(rodando);
   const referencia = agora ?? new Date(task.atualizadoEm).getTime();
 
@@ -240,9 +244,10 @@ export function TemposDaTask({
         <CronometroBotao task={task} currentUser={currentUser} />
       </div>
 
-      {rodando && (
-        <p className="text-xs text-brand">
-          Cronômetro rodando{operador ? ` — ${operador.nome}` : ""}.
+      {task.cronometro && (
+        <p className={cn("text-xs", rodando ? "text-brand" : "text-muted-foreground")}>
+          {rodando ? "Cronômetro rodando" : "Cronômetro pausado"}
+          {operador ? ` — ${operador.nome}` : ""}.
         </p>
       )}
 
@@ -258,12 +263,12 @@ export function TemposDaTask({
         <LinhaTempo
           rotulo="Em andamento"
           valor={formatarCronometro(emAndamento)}
-          destaque={task.cronometro?.status === "EM_ANDAMENTO"}
+          destaque={rodando && task.cronometro?.status === "EM_ANDAMENTO"}
         />
         <LinhaTempo
           rotulo="Em revisão"
           valor={formatarCronometro(emRevisao)}
-          destaque={task.cronometro?.status === "EM_REVISAO"}
+          destaque={rodando && task.cronometro?.status === "EM_REVISAO"}
         />
         {concluida !== null && (
           <LinhaTempo

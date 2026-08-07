@@ -165,9 +165,9 @@ export async function updateTaskStatusAction(
 }
 
 /**
- * Play e pause. Como o cronômetro roda no cliente a partir de `cronometro.desde`,
- * o que importa aqui é só marcar o instante — a contagem visível não depende de
- * mais nenhuma ida ao servidor.
+ * Play e pause. Como o cronômetro roda no cliente a partir de
+ * `cronometro.rodandoDesde`, o que importa aqui é só marcar o instante — a
+ * contagem visível não depende de mais nenhuma ida ao servidor.
  */
 export async function iniciarCronometroAction(
   taskId: string
@@ -195,7 +195,7 @@ export async function pararCronometroAction(
   return { ok: true };
 }
 
-/** Descarta o tempo da sessão em curso — o contrário do parar, que soma. */
+/** Fecha a sessão e descarta o tempo em curso — o parar apenas pausa. */
 export async function cancelarCronometroAction(
   taskId: string
 ): Promise<ResultadoAcao> {

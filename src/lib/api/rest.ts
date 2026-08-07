@@ -159,16 +159,19 @@ export function updateTask(
 }
 
 /**
- * Cronômetro da task. Estes dois endpoints ainda não existem na API — são o
+ * Cronômetro da task. Estes endpoints ainda não existem na API — são o
  * contrato que ela precisa expor (o modo demonstração já os implementa em
  * `api/demo.ts`, com as regras que o servidor deve repetir):
  *
  * - só o responsável e o admin podem operar;
  * - só rodam com a task em `EM_ANDAMENTO` ou `EM_REVISAO`;
- * - um cronômetro por task de cada vez;
- * - parar soma o tempo no balde do status em que o play foi apertado;
- * - mudar de status com o cronômetro rodando para ele antes de mudar, senão o
- *   tempo de revisão entraria como tempo de desenvolvimento.
+ * - um cronômetro por task, e uma task por pessoa: iniciar fecha a sessão que
+ *   ela tivesse aberta em outra;
+ * - parar é *pausar*: soma o tempo no balde do status em que o play foi
+ *   apertado e zera `rodandoDesde`, mas mantém a sessão (é ela que segura a
+ *   task no card do menu). Quem fecha é o cancelar;
+ * - mudar de status com o cronômetro rodando soma o tempo e fecha a sessão,
+ *   senão o tempo de revisão entraria como tempo de desenvolvimento.
  */
 export function iniciarCronometro(id: string) {
   return apiFetch<Task>(`/tasks/${id}/cronometro/iniciar`, { method: "POST" });
@@ -178,15 +181,15 @@ export function pararCronometro(id: string) {
   return apiFetch<Task>(`/tasks/${id}/cronometro/parar`, { method: "POST" });
 }
 
-/** Cancelar descarta o tempo desta sessão; parar é que soma. */
+/** Fecha a sessão e descarta o que não tinha sido somado; parar é que soma. */
 export function cancelarCronometro(id: string) {
   return apiFetch<Task>(`/tasks/${id}/cronometro`, { method: "DELETE" });
 }
 
 /**
- * A task que o usuário logado está cronometrando agora, ou `null`. Endpoint
- * próprio porque o card do menu aparece em toda página — carregar o board
- * inteiro só para saber isso seria caro.
+ * A task que o usuário logado está tocando agora — rodando ou pausada —, ou
+ * `null`. Endpoint próprio porque o card do menu aparece em toda página:
+ * carregar o board inteiro só para saber isso seria caro.
  */
 export function cronometroAtivo() {
   return apiFetch<Task | null>("/tasks/cronometro-ativo");

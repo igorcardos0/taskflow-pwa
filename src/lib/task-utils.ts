@@ -97,10 +97,15 @@ export function segundosCronometrados(
   const acumulado =
     status === "EM_ANDAMENTO" ? task.segundosEmAndamento : task.segundosEmRevisao;
   const correndo =
-    task.cronometro?.status === status
-      ? decorridos(task.cronometro.desde, agora)
+    task.cronometro?.status === status && task.cronometro.rodandoDesde
+      ? decorridos(task.cronometro.rodandoDesde, agora)
       : 0;
   return acumulado + correndo;
+}
+
+/** Rodando de verdade — uma sessão pausada tem cronômetro, mas parado. */
+export function estaRodando(task: Task) {
+  return task.cronometro?.rodandoDesde != null;
 }
 
 /** Total trabalhado na task, é o que se compara com a estimativa. */
