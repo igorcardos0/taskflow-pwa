@@ -6,6 +6,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Brand } from "@/components/app/brand";
+import { MODO_DEMO } from "@/lib/demo";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { LoginForm } from "./login-form";
 
@@ -35,6 +36,12 @@ export default function LoginPage() {
             <LoginForm />
           </CardContent>
         </Card>
+        {MODO_DEMO && (
+          <p className="text-center text-xs leading-relaxed text-muted-foreground">
+            Versão de teste — os dados são de demonstração e ficam só nesta
+            sessão, sem banco de dados. O backend já está em desenvolvimento.
+          </p>
+        )}
       </div>
     </div>
   );

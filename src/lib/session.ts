@@ -1,7 +1,15 @@
 import "server-only";
-import { jwtVerify } from "jose";
+import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
 import type { SessionPayload } from "@/lib/types";
+import { MODO_DEMO } from "@/lib/demo";
+
+/**
+ * No modo demonstração quem assina o token é o próprio Next (não há API), e os
+ * dados são descartáveis — então um segredo fixo evita exigir configuração de
+ * quem só quer abrir o app. Fora do demo continua sem fallback.
+ */
+const SEGREDO_DEMO = "taskflow-demo-sem-backend-nao-usar-em-producao";
 
 /**
  * O token é emitido pela API (é ela que tem os usuários e o bcrypt); aqui só
@@ -10,7 +18,7 @@ import type { SessionPayload } from "@/lib/types";
  *
  * Por isso o segredo tem que ser exatamente o mesmo dos dois lados.
  */
-const secretKey = process.env.SESSION_SECRET;
+const secretKey = process.env.SESSION_SECRET ?? (MODO_DEMO ? SEGREDO_DEMO : undefined);
 if (!secretKey) {
   // Sem fallback: um segredo padrão em produção deixaria qualquer um assinar
   // uma sessão válida.
@@ -76,3 +84,17 @@ export async function getSessionCookieValue() {
 }
 
 export const SESSION_COOKIE_NAME = COOKIE_NAME;
+
+/**
+ * Emite um token no mesmo formato da API. Só o modo demonstração usa isso —
+ * com a API no ar, assinar do lado do Next seria duplicar a fonte de verdade.
+ */
+export async function assinarTokenDemo(payload: PayloadToken) {
+  const expiraEm = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const accessToken = await new SignJWT({ ...payload })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(expiraEm)
+    .sign(encodedKey);
+  return { accessToken, expiraEm: expiraEm.toISOString() };
+}

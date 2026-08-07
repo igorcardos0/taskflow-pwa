@@ -25,7 +25,21 @@ Browser ──cookie httpOnly──> Next (server actions / RSC)
 - Node.js 20+ (testado no 24)
 - Docker, para o MySQL de desenvolvimento
 
-## Subindo o projeto
+## Modo demonstração (sem backend)
+
+Enquanto a API está em desenvolvimento, o front sobe sozinho: `npm install &&
+npm run dev` e pronto — nada de Docker, MySQL ou `.env`.
+
+`NEXT_PUBLIC_DEMO_MODE` vem ligado por padrão e faz `@/lib/api` responder pelo
+backend simulado (`src/lib/api/demo.ts`), com os mesmos dados do seed e as
+mesmas regras de papel do NestJS, guardados na memória do servidor. Reiniciar o
+servidor devolve tudo ao estado inicial, e as push notifications não funcionam
+(dependem da chave VAPID privada, que mora na API).
+
+Para falar com a API de verdade, defina `NEXT_PUBLIC_DEMO_MODE=false` no `.env`
+e siga a seção abaixo.
+
+## Subindo o projeto (com a API)
 
 ```bash
 # 1. Dependências

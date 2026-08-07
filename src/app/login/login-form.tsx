@@ -4,6 +4,7 @@ import { useActionState, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { login, type LoginState } from "@/lib/actions/auth";
 import { LoginLoader } from "@/components/app/login-loader";
+import { MODO_DEMO } from "@/lib/demo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,9 +12,9 @@ import { Label } from "@/components/ui/label";
 const initialState: LoginState = {};
 
 /**
- * Contas do seed (`api/prisma/seed.ts`). Só aparecem fora de produção — em
- * produção o bloco inteiro some do bundle, porque `NODE_ENV` é substituído
- * literalmente no build e o `&&` morre no minificador.
+ * Contas do seed (`api/prisma/seed.ts`), que o modo demonstração repete em
+ * memória. Aparecem fora de produção e no modo demonstração — onde são o único
+ * jeito de entrar, já que não existe banco para cadastrar ninguém.
  */
 const CONTAS_DE_TESTE = [
   { rotulo: "admin", email: "admin@taskflow.local", senha: "admin123" },
@@ -100,7 +101,7 @@ export function LoginForm() {
           Entrar
         </Button>
 
-        {process.env.NODE_ENV !== "production" && (
+        {(MODO_DEMO || process.env.NODE_ENV !== "production") && (
           <div className="space-y-2 border-t pt-4">
             <p className="text-xs text-muted-foreground">
               Contas de teste — clique para preencher:

@@ -1,197 +1,45 @@
 import "server-only";
-import { apiFetch } from "@/lib/api/client";
-import type {
-  Categoria,
-  Priority,
-  Role,
-  Status,
-  Task,
-  User,
-} from "@/lib/types";
+import { MODO_DEMO } from "@/lib/demo";
+import * as rest from "@/lib/api/rest";
+import * as demo from "@/lib/api/demo";
 
 /**
- * Acesso a dados da aplicação. Substitui o antigo `src/lib/db.ts` (mock em
- * memória) mantendo os mesmos nomes de função, então as server actions e as
- * pages continuam lendo igual.
+ * Ponto único de acesso a dados. As server actions e as pages continuam
+ * importando daqui sem saber quem responde: a API NestJS (`rest`) ou o backend
+ * simulado em memória (`demo`), conforme `NEXT_PUBLIC_DEMO_MODE`.
  *
- * Duas mudanças de semântica importantes:
- * - `listTasks()` já vem escopada pelo papel do usuário (o developer recebe só
- *   as próprias). O filtro que ficava nas pages saiu.
- * - As funções de escrita não retornam mais `null` para id inexistente: a API
- *   responde 404 e o cliente lança `ApiError`.
+ * As duas implementações têm a mesma assinatura — o `typeof rest` abaixo é o
+ * que garante isso em tempo de compilação.
  */
+const impl: typeof rest = MODO_DEMO ? demo : rest;
 
-// ── Sessão ───────────────────────────────────────────────────────────────
+export type {
+  CategoriaComContagem,
+  InscricaoPush,
+  RespostaLogin,
+} from "@/lib/api/rest";
 
-export interface RespostaLogin {
-  accessToken: string;
-  expiraEm: string;
-  usuario: User;
-}
-
-export function login(email: string, senha: string) {
-  return apiFetch<RespostaLogin>("/auth/login", {
-    method: "POST",
-    body: { email, senha },
-    auth: false,
-  });
-}
-
-export function me() {
-  return apiFetch<User>("/auth/me");
-}
-
-// ── Usuários ─────────────────────────────────────────────────────────────
-
-export function listUsers() {
-  return apiFetch<User[]>("/usuarios");
-}
-
-/** Aplica no servidor a regra de quem cada papel pode enxergar. */
-export function listUsuariosVisiveis() {
-  return apiFetch<User[]>("/usuarios/visiveis");
-}
-
-export function createUser(input: {
-  nome: string;
-  email: string;
-  senha: string;
-  role: Role;
-}) {
-  return apiFetch<User>("/usuarios", { method: "POST", body: input });
-}
-
-export function updateUser(
-  id: string,
-  input: { nome?: string; email?: string; role?: Role; senha?: string },
-) {
-  return apiFetch<User>(`/usuarios/${id}`, { method: "PATCH", body: input });
-}
-
-export function toggleUserAtivo(id: string, ativo: boolean) {
-  return apiFetch<User>(`/usuarios/${id}/ativo`, {
-    method: "PATCH",
-    body: { ativo },
-  });
-}
-
-export function updateProfile(nome: string) {
-  return apiFetch<User>("/usuarios/me", { method: "PATCH", body: { nome } });
-}
-
-export function changePassword(senhaAtual: string, novaSenha: string) {
-  return apiFetch<void>("/usuarios/me/senha", {
-    method: "PATCH",
-    body: { senhaAtual, novaSenha },
-  });
-}
-
-// ── Categorias ───────────────────────────────────────────────────────────
-
-export function listCategorias() {
-  return apiFetch<Categoria[]>("/categorias");
-}
-
-export interface CategoriaComContagem extends Categoria {
-  totalTasks: number;
-}
-
-export function listCategoriasComContagem() {
-  return apiFetch<CategoriaComContagem[]>("/categorias", {
-    query: { comContagem: "true" },
-  });
-}
-
-export function createCategoria(input: {
-  nome: string;
-  descricao: string | null;
-}) {
-  return apiFetch<Categoria>("/categorias", { method: "POST", body: input });
-}
-
-export function updateCategoria(
-  id: string,
-  input: { nome?: string; descricao?: string | null; ativo?: boolean },
-) {
-  return apiFetch<Categoria>(`/categorias/${id}`, {
-    method: "PATCH",
-    body: input,
-  });
-}
-
-// ── Tasks ────────────────────────────────────────────────────────────────
-
-export function listTasks() {
-  return apiFetch<Task[]>("/tasks");
-}
-
-export function findTaskById(id: string) {
-  return apiFetch<Task>(`/tasks/${id}`);
-}
-
-export function createTask(input: {
-  titulo: string;
-  descricao: string | null;
-  categoriaId: string;
-  projeto: string;
-  prioridade: Priority;
-  prazo: string | null;
-  responsavelId: string;
-}) {
-  return apiFetch<Task>("/tasks", { method: "POST", body: input });
-}
-
-export function updateTask(
-  id: string,
-  input: {
-    titulo?: string;
-    descricao?: string | null;
-    categoriaId?: string;
-    projeto?: string;
-    prioridade?: Priority;
-    prazo?: string | null;
-    responsavelId?: string;
-  },
-) {
-  return apiFetch<Task>(`/tasks/${id}`, { method: "PATCH", body: input });
-}
-
-export function updateTaskStatus(id: string, status: Status) {
-  return apiFetch<Task>(`/tasks/${id}/status`, {
-    method: "PATCH",
-    body: { status },
-  });
-}
-
-export function deleteTask(id: string) {
-  return apiFetch<void>(`/tasks/${id}`, { method: "DELETE" });
-}
-
-// ── Push ─────────────────────────────────────────────────────────────────
-
-export interface InscricaoPush {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-  userAgent?: string;
-}
-
-export function inscreverPush(inscricao: InscricaoPush) {
-  return apiFetch<{ ok: boolean }>("/push/inscricoes", {
-    method: "POST",
-    body: inscricao,
-  });
-}
-
-export function desinscreverPush(endpoint: string) {
-  return apiFetch<void>("/push/inscricoes", {
-    method: "DELETE",
-    body: { endpoint },
-  });
-}
-
-export function enviarPushTeste(mensagem?: string) {
-  return apiFetch<{ enviadas: number; falhas: number }>("/push/teste", {
-    method: "POST",
-    body: { mensagem },
-  });
-}
+export const {
+  login,
+  me,
+  listUsers,
+  listUsuariosVisiveis,
+  createUser,
+  updateUser,
+  toggleUserAtivo,
+  updateProfile,
+  changePassword,
+  listCategorias,
+  listCategoriasComContagem,
+  createCategoria,
+  updateCategoria,
+  listTasks,
+  findTaskById,
+  createTask,
+  updateTask,
+  updateTaskStatus,
+  deleteTask,
+  inscreverPush,
+  desinscreverPush,
+  enviarPushTeste,
+} = impl;
