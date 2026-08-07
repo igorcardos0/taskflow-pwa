@@ -39,6 +39,8 @@ export const {
   updateTask,
   updateTaskStatus,
   deleteTask,
+  iniciarCronometro,
+  pararCronometro,
   inscreverPush,
   desinscreverPush,
   enviarPushTeste,

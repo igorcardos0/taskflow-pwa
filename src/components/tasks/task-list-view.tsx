@@ -14,6 +14,7 @@ import { CategoriaBadge } from "@/components/categoria-badge";
 import { PriorityBadge } from "@/components/priority-badge";
 import { StatusBadge } from "@/components/status-badge";
 import { TaskDetailTrigger } from "@/components/tasks/task-detail-provider";
+import { TempoResumo } from "@/components/tasks/task-cronometro";
 import { UserAvatar } from "@/components/user-avatar";
 import { isOverdue } from "@/lib/task-utils";
 import { cn } from "@/lib/utils";
@@ -118,6 +119,7 @@ export function TaskListView({
               />
             </TableHead>
             <TableHead>Status</TableHead>
+            <TableHead>Tempo</TableHead>
             <TableHead>
               <SortButton
                 column="prazo"
@@ -132,7 +134,7 @@ export function TaskListView({
         <TableBody>
           {sorted.length === 0 && (
             <TableRow>
-              <TableCell colSpan={7} className="text-center text-muted-foreground">
+              <TableCell colSpan={8} className="text-center text-muted-foreground">
                 Nenhuma task encontrada.
               </TableCell>
             </TableRow>
@@ -168,6 +170,9 @@ export function TaskListView({
                 </TableCell>
                 <TableCell>
                   <StatusBadge status={task.status} />
+                </TableCell>
+                <TableCell>
+                  <TempoResumo task={task} />
                 </TableCell>
                 <TableCell
                   className={cn(

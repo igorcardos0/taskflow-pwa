@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { EstimativaFields } from "@/components/tasks/estimativa-fields";
 import { createTaskAction, type TaskFormState } from "@/lib/actions/tasks";
 import { PRIORITIES } from "@/lib/types";
 import type { Categoria, Priority, User } from "@/lib/types";
@@ -52,6 +53,8 @@ const STEP_OF_FIELD: Record<string, number> = {
   responsavelId: 2,
   prioridade: 2,
   prazo: 2,
+  estimativaHoras: 2,
+  estimativaMinutos: 2,
 };
 
 interface WizardValues {
@@ -62,6 +65,8 @@ interface WizardValues {
   prazo: string;
   prioridade: Priority;
   responsavelId: string;
+  estimativaHoras: string;
+  estimativaMinutos: string;
 }
 
 const initialState: TaskFormState = {};
@@ -75,6 +80,8 @@ function emptyValues(users: User[]): WizardValues {
     prazo: "",
     prioridade: "MEDIA",
     responsavelId: users[0]?.id ?? "",
+    estimativaHoras: "",
+    estimativaMinutos: "",
   };
 }
 
@@ -352,6 +359,12 @@ export function TaskWizardDialog({
                 )}
               </div>
             </div>
+            <EstimativaFields
+              horas={values.estimativaHoras}
+              minutos={values.estimativaMinutos}
+              onChange={(campo, valor) => set(campo, valor)}
+              fieldErrors={state.fieldErrors}
+            />
           </div>
 
           {stepError && (

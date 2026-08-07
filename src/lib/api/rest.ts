@@ -137,6 +137,7 @@ export function createTask(input: {
   prioridade: Priority;
   prazo: string | null;
   responsavelId: string;
+  estimativaMinutos: number | null;
 }) {
   return apiFetch<Task>("/tasks", { method: "POST", body: input });
 }
@@ -151,9 +152,30 @@ export function updateTask(
     prioridade?: Priority;
     prazo?: string | null;
     responsavelId?: string;
+    estimativaMinutos?: number | null;
   },
 ) {
   return apiFetch<Task>(`/tasks/${id}`, { method: "PATCH", body: input });
+}
+
+/**
+ * Cronômetro da task. Estes dois endpoints ainda não existem na API — são o
+ * contrato que ela precisa expor (o modo demonstração já os implementa em
+ * `api/demo.ts`, com as regras que o servidor deve repetir):
+ *
+ * - só o responsável e o admin podem operar;
+ * - só rodam com a task em `EM_ANDAMENTO` ou `EM_REVISAO`;
+ * - um cronômetro por task de cada vez;
+ * - parar soma o tempo no balde do status em que o play foi apertado;
+ * - mudar de status com o cronômetro rodando para ele antes de mudar, senão o
+ *   tempo de revisão entraria como tempo de desenvolvimento.
+ */
+export function iniciarCronometro(id: string) {
+  return apiFetch<Task>(`/tasks/${id}/cronometro/iniciar`, { method: "POST" });
+}
+
+export function pararCronometro(id: string) {
+  return apiFetch<Task>(`/tasks/${id}/cronometro/parar`, { method: "POST" });
 }
 
 export function updateTaskStatus(id: string, status: Status) {

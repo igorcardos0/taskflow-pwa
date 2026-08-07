@@ -124,13 +124,18 @@ export function TasksBoard({
           />
         )}
         {view === "lista" && (
-          <TaskListView tasks={filtered} users={users} categorias={categorias} />
+          <TaskListView
+            tasks={filtered}
+            users={users}
+            categorias={categorias}
+          />
         )}
         {view === "developer" && (
           <DeveloperBoard
             tasks={filtered}
             developers={visibleUsers}
             categorias={categorias}
+            currentUser={currentUser}
           />
         )}
       </div>

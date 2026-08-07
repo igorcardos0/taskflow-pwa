@@ -25,6 +25,7 @@ import { PriorityBadge } from "@/components/priority-badge";
 import { StatusBadge, STATUS_LABEL } from "@/components/status-badge";
 import { UserAvatar } from "@/components/user-avatar";
 import { TaskEditDialog } from "@/components/tasks/task-edit-dialog";
+import { TemposDaTask } from "@/components/tasks/task-cronometro";
 import { deleteTaskAction, updateTaskStatusAction } from "@/lib/actions/tasks";
 import { STATUSES } from "@/lib/types";
 import type { Categoria, Task, User } from "@/lib/types";
@@ -143,6 +144,8 @@ export function TaskDetailDialog({
               </dd>
             </div>
           </dl>
+
+          <TemposDaTask task={task} users={users} currentUser={currentUser} />
 
           {canEditStatus && (
             <>

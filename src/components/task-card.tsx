@@ -2,6 +2,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CategoriaBadge } from "@/components/categoria-badge";
 import { PriorityBadge } from "@/components/priority-badge";
 import { TaskDetailTrigger } from "@/components/tasks/task-detail-provider";
+import { CronometroBotao } from "@/components/tasks/task-cronometro";
 import { UserAvatar } from "@/components/user-avatar";
 import { isOverdue } from "@/lib/task-utils";
 import { cn } from "@/lib/utils";
@@ -19,11 +20,14 @@ export function TaskCard({
   task,
   responsavel,
   categoria,
+  currentUser,
   className,
 }: {
   task: Task;
   responsavel: User | undefined;
   categoria?: Categoria;
+  /** Sem usuário não há play — é o caso do card fantasma do arraste. */
+  currentUser?: User;
   className?: string;
 }) {
   const overdue = isOverdue(task);
@@ -52,6 +56,9 @@ export function TaskCard({
           <PriorityBadge priority={task.prioridade} />
           {responsavel && <UserAvatar nome={responsavel.nome} />}
         </div>
+        {currentUser && (
+          <CronometroBotao task={task} currentUser={currentUser} />
+        )}
         {prazoLabel && (
           <p
             className={cn(

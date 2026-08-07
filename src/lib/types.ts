@@ -39,6 +39,26 @@ export interface Categoria {
   criadoEm: string;
 }
 
+/**
+ * Os dois status que o cronômetro mede. "A fazer" e "Concluído" não têm play:
+ * ninguém *trabalha* na task ali, então o tempo deles é o do relógio de parede
+ * (quanto esperou para começar, há quanto tempo está entregue).
+ */
+export const STATUS_CRONOMETRAVEL = ["EM_ANDAMENTO", "EM_REVISAO"] as const;
+export type StatusCronometravel = (typeof STATUS_CRONOMETRAVEL)[number];
+
+export function ehCronometravel(status: Status): status is StatusCronometravel {
+  return (STATUS_CRONOMETRAVEL as readonly Status[]).includes(status);
+}
+
+/** Cronômetro em execução. Um por task: quem trabalha nela se reveza. */
+export interface Cronometro {
+  usuarioId: string;
+  /** Status em que o play foi apertado — é nele que o tempo será somado. */
+  status: StatusCronometravel;
+  desde: string;
+}
+
 export interface Task {
   id: string;
   titulo: string;
@@ -52,6 +72,19 @@ export interface Task {
   criadoPorId: string;
   criadoEm: string;
   atualizadoEm: string;
+
+  // ── Tempo ──────────────────────────────────────────────────────────────
+  /** Estimativa em minutos. Só o admin define. */
+  estimativaMinutos: number | null;
+  /** Quando saiu de "A fazer" pela primeira vez — fecha o tempo de espera. */
+  iniciadoEm: string | null;
+  /** Quando entrou em "Concluído". Volta a `null` se sair de lá. */
+  concluidoEm: string | null;
+  /** Segundos já cronometrados, separados por status. */
+  segundosEmAndamento: number;
+  segundosEmRevisao: number;
+  /** Preenchido enquanto o cronômetro roda; o tempo dele ainda não entrou nos acumulados. */
+  cronometro: Cronometro | null;
 }
 
 export interface SessionPayload {

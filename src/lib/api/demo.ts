@@ -7,6 +7,7 @@ import {
   deleteSession,
   getSessionCookieValue,
 } from "@/lib/session";
+import { ehCronometravel } from "@/lib/types";
 import type { Categoria, Priority, Role, Status, Task, User } from "@/lib/types";
 import {
   carregarEstado,
@@ -428,6 +429,7 @@ export async function createTask(input: {
   prioridade: Priority;
   prazo: string | null;
   responsavelId: string;
+  estimativaMinutos: number | null;
 }): Promise<Task> {
   const { estado, atual } = await contexto();
   validarCategoria(estado, input.categoriaId);
@@ -448,6 +450,13 @@ export async function createTask(input: {
     criadoPorId: atual.id,
     criadoEm: agora,
     atualizadoEm: agora,
+    estimativaMinutos: input.estimativaMinutos,
+    // Nasce em "A fazer", então o relógio de espera já começa a correr.
+    iniciadoEm: null,
+    concluidoEm: null,
+    segundosEmAndamento: 0,
+    segundosEmRevisao: 0,
+    cronometro: null,
   };
   estado.tasks.push(task);
   await salvarEstado(estado);
@@ -465,6 +474,7 @@ export async function updateTask(
     prioridade?: Priority;
     prazo?: string | null;
     responsavelId?: string;
+    estimativaMinutos?: number | null;
   },
 ): Promise<Task> {
   const estado = await carregarEstado();
@@ -486,6 +496,9 @@ export async function updateTask(
   }
   if (input.responsavelId !== undefined) {
     task.responsavelId = input.responsavelId;
+  }
+  if (input.estimativaMinutos !== undefined) {
+    task.estimativaMinutos = input.estimativaMinutos;
   }
   task.atualizadoEm = new Date().toISOString();
   await salvarEstado(estado);
@@ -510,8 +523,108 @@ export async function updateTaskStatus(
     );
   }
 
+  const agora = new Date();
+
+  // O cronômetro não atravessa a mudança de status: fechar aqui é o que
+  // impede o tempo de revisão de entrar como tempo de desenvolvimento.
+  encerrarCronometro(task, agora);
+
+  // Saiu de "A fazer" pela primeira vez: fecha o tempo de espera. Só a
+  // primeira, senão um vai-e-volta apagaria o que a task já esperou.
+  if (task.iniciadoEm === null && status !== "A_FAZER") {
+    task.iniciadoEm = agora.toISOString();
+  }
+  // Reabrir uma task concluída zera o "entregue há" — ela não está mais.
+  task.concluidoEm =
+    status === "CONCLUIDO" ? (task.concluidoEm ?? agora.toISOString()) : null;
+
   task.status = status;
-  task.atualizadoEm = new Date().toISOString();
+  task.atualizadoEm = agora.toISOString();
+  await salvarEstado(estado);
+
+  return task;
+}
+
+// ── Cronômetro ───────────────────────────────────────────────────────────
+
+/** Soma o tempo em curso no balde do status em que o play foi apertado. */
+function encerrarCronometro(task: Task, agora: Date) {
+  if (!task.cronometro) return;
+
+  const segundos = Math.max(
+    0,
+    Math.round(
+      (agora.getTime() - new Date(task.cronometro.desde).getTime()) / 1000,
+    ),
+  );
+  if (task.cronometro.status === "EM_ANDAMENTO") {
+    task.segundosEmAndamento += segundos;
+  } else {
+    task.segundosEmRevisao += segundos;
+  }
+  task.cronometro = null;
+}
+
+/** Mesma regra do status: o admin opera qualquer task, o dev só as dele. */
+function garantirQuePodeCronometrar(task: Task, atual: UsuarioDemo) {
+  if (atual.role !== "ADMIN" && task.responsavelId !== atual.id) {
+    throw new ApiError(
+      403,
+      "NAO_E_SUA_TASK",
+      "Você só pode cronometrar as suas próprias tasks.",
+    );
+  }
+}
+
+export async function iniciarCronometro(id: string): Promise<Task> {
+  const { estado, atual } = await contexto();
+  const task = estado.tasks.find((t) => t.id === id);
+  if (!task) throw naoEncontrada();
+  garantirQuePodeCronometrar(task, atual);
+
+  if (!ehCronometravel(task.status)) {
+    throw new ApiError(
+      422,
+      "STATUS_SEM_CRONOMETRO",
+      "O cronômetro só roda com a task em andamento ou em revisão.",
+    );
+  }
+  if (task.cronometro) {
+    const dono = estado.usuarios.find((u) => u.id === task.cronometro?.usuarioId);
+    throw new ApiError(
+      409,
+      "CRONOMETRO_JA_RODANDO",
+      dono && dono.id !== atual.id
+        ? `${dono.nome} já está com o cronômetro dessa task ligado.`
+        : "O cronômetro dessa task já está rodando.",
+    );
+  }
+
+  task.cronometro = {
+    usuarioId: atual.id,
+    status: task.status,
+    desde: new Date().toISOString(),
+  };
+  await salvarEstado(estado);
+
+  return task;
+}
+
+export async function pararCronometro(id: string): Promise<Task> {
+  const { estado, atual } = await contexto();
+  const task = estado.tasks.find((t) => t.id === id);
+  if (!task) throw naoEncontrada();
+  garantirQuePodeCronometrar(task, atual);
+
+  if (!task.cronometro) {
+    throw new ApiError(
+      409,
+      "CRONOMETRO_PARADO",
+      "O cronômetro dessa task não está rodando.",
+    );
+  }
+
+  encerrarCronometro(task, new Date());
   await salvarEstado(estado);
 
   return task;

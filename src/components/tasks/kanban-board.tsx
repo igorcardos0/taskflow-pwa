@@ -30,11 +30,13 @@ function DraggableCard({
   responsavel,
   categoria,
   draggable,
+  currentUser,
 }: {
   task: Task;
   responsavel: User | undefined;
   categoria: Categoria | undefined;
   draggable: boolean;
+  currentUser: User;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: task.id,
@@ -50,7 +52,12 @@ function DraggableCard({
         draggable ? "cursor-grab active:cursor-grabbing" : "cursor-default opacity-90"
       )}
     >
-      <TaskCard task={task} responsavel={responsavel} categoria={categoria} />
+      <TaskCard
+        task={task}
+        responsavel={responsavel}
+        categoria={categoria}
+        currentUser={currentUser}
+      />
     </div>
   );
 }
@@ -94,6 +101,7 @@ function Column({
             responsavel={usersById.get(task.responsavelId)}
             categoria={categoriasById.get(task.categoriaId)}
             draggable={canDrag(task, currentUser)}
+            currentUser={currentUser}
           />
         ))}
       </div>

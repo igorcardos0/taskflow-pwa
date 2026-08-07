@@ -81,6 +81,10 @@ export const TASKS_DEMO: {
   prazoEmDias: number;
   criadoHaDias: number;
   responsavelId: string;
+  estimativaMinutos: number | null;
+  /** Tempo já cronometrado, para a demonstração não abrir com tudo zerado. */
+  segundosEmAndamento: number;
+  segundosEmRevisao: number;
 }[] = [
   {
     id: "task_01",
@@ -94,6 +98,9 @@ export const TASKS_DEMO: {
     prazoEmDias: -1,
     criadoHaDias: 6,
     responsavelId: "user_dev1",
+    estimativaMinutos: 240,
+    segundosEmAndamento: 5400,
+    segundosEmRevisao: 0,
   },
   {
     id: "task_02",
@@ -106,6 +113,9 @@ export const TASKS_DEMO: {
     prazoEmDias: 4,
     criadoHaDias: 2,
     responsavelId: "user_dev2",
+    estimativaMinutos: 480,
+    segundosEmAndamento: 0,
+    segundosEmRevisao: 0,
   },
   {
     id: "task_03",
@@ -118,6 +128,9 @@ export const TASKS_DEMO: {
     prazoEmDias: 0,
     criadoHaDias: 5,
     responsavelId: "user_dev1",
+    estimativaMinutos: 180,
+    segundosEmAndamento: 7200,
+    segundosEmRevisao: 3600,
   },
   {
     id: "task_04",
@@ -130,6 +143,9 @@ export const TASKS_DEMO: {
     prazoEmDias: -8,
     criadoHaDias: 12,
     responsavelId: "user_dev2",
+    estimativaMinutos: 120,
+    segundosEmAndamento: 6300,
+    segundosEmRevisao: 1800,
   },
   {
     id: "task_05",
@@ -143,6 +159,9 @@ export const TASKS_DEMO: {
     prazoEmDias: 7,
     criadoHaDias: 1,
     responsavelId: "user_dev1",
+    estimativaMinutos: 60,
+    segundosEmAndamento: 0,
+    segundosEmRevisao: 0,
   },
   {
     id: "task_06",
@@ -155,6 +174,9 @@ export const TASKS_DEMO: {
     prazoEmDias: 3,
     criadoHaDias: 3,
     responsavelId: "user_dev2",
+    estimativaMinutos: 300,
+    segundosEmAndamento: 2700,
+    segundosEmRevisao: 0,
   },
   {
     id: "task_07",
@@ -167,6 +189,9 @@ export const TASKS_DEMO: {
     prazoEmDias: 2,
     criadoHaDias: 1,
     responsavelId: "user_dev1",
+    estimativaMinutos: 90,
+    segundosEmAndamento: 0,
+    segundosEmRevisao: 0,
   },
   {
     id: "task_08",
@@ -180,5 +205,8 @@ export const TASKS_DEMO: {
     prazoEmDias: 10,
     criadoHaDias: 4,
     responsavelId: "user_dev2",
+    estimativaMinutos: 120,
+    segundosEmAndamento: 4500,
+    segundosEmRevisao: 900,
   },
 ];

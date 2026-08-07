@@ -15,6 +15,19 @@ const TaskInputSchema = z.object({
   prioridade: z.enum(PRIORITIES, { message: "Selecione uma prioridade." }),
   prazo: z.string().trim().optional(),
   responsavelId: z.string().trim().min(1, { message: "Selecione um responsável." }),
+  // O formulário manda horas e minutos separados; a API recebe um total.
+  estimativaHoras: z.coerce
+    .number({ message: "Use números na estimativa." })
+    .int()
+    .min(0)
+    .max(999, { message: "Estimativa muito alta." })
+    .optional(),
+  estimativaMinutos: z.coerce
+    .number({ message: "Use números na estimativa." })
+    .int()
+    .min(0)
+    .max(59, { message: "Os minutos vão até 59." })
+    .optional(),
 });
 
 const StatusSchema = z.enum(STATUSES);
@@ -30,6 +43,12 @@ function toIsoOrNull(dateStr: string | undefined) {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+/** Campo numérico opcional: vazio vira `undefined`, não `0`. */
+function numeroOuIndefinido(valor: FormDataEntryValue | null) {
+  const texto = typeof valor === "string" ? valor.trim() : "";
+  return texto === "" ? undefined : texto;
+}
+
 /** Lê os campos da task do FormData — create e update usam os mesmos. */
 function lerCampos(formData: FormData) {
   return TaskInputSchema.safeParse({
@@ -40,7 +59,18 @@ function lerCampos(formData: FormData) {
     prioridade: formData.get("prioridade"),
     prazo: formData.get("prazo") ?? undefined,
     responsavelId: formData.get("responsavelId"),
+    estimativaHoras: numeroOuIndefinido(formData.get("estimativaHoras")),
+    estimativaMinutos: numeroOuIndefinido(formData.get("estimativaMinutos")),
   });
+}
+
+/** Horas + minutos viram um total; nada preenchido vira "sem estimativa". */
+function totalDaEstimativa(dados: {
+  estimativaHoras?: number;
+  estimativaMinutos?: number;
+}) {
+  const total = (dados.estimativaHoras ?? 0) * 60 + (dados.estimativaMinutos ?? 0);
+  return total > 0 ? total : null;
 }
 
 function revalidarTasks() {
@@ -68,6 +98,7 @@ export async function createTaskAction(
       prioridade: parsed.data.prioridade,
       prazo: toIsoOrNull(parsed.data.prazo),
       responsavelId: parsed.data.responsavelId,
+      estimativaMinutos: totalDaEstimativa(parsed.data),
     });
   } catch (erro) {
     return toFormState(erro);
@@ -96,6 +127,7 @@ export async function updateTaskAction(
       prioridade: parsed.data.prioridade,
       prazo: toIsoOrNull(parsed.data.prazo),
       responsavelId: parsed.data.responsavelId,
+      estimativaMinutos: totalDaEstimativa(parsed.data),
     });
   } catch (erro) {
     return toFormState(erro);
@@ -121,6 +153,37 @@ export async function updateTaskStatusAction(
 
   try {
     await api.updateTaskStatus(taskId, parsedStatus.data);
+  } catch (erro) {
+    return { ok: false, mensagem: mensagemDe(erro) };
+  }
+
+  revalidarTasks();
+  return { ok: true };
+}
+
+/**
+ * Play e pause. Como o cronômetro roda no cliente a partir de `cronometro.desde`,
+ * o que importa aqui é só marcar o instante — a contagem visível não depende de
+ * mais nenhuma ida ao servidor.
+ */
+export async function iniciarCronometroAction(
+  taskId: string
+): Promise<ResultadoAcao> {
+  try {
+    await api.iniciarCronometro(taskId);
+  } catch (erro) {
+    return { ok: false, mensagem: mensagemDe(erro) };
+  }
+
+  revalidarTasks();
+  return { ok: true };
+}
+
+export async function pararCronometroAction(
+  taskId: string
+): Promise<ResultadoAcao> {
+  try {
+    await api.pararCronometro(taskId);
   } catch (erro) {
     return { ok: false, mensagem: mensagemDe(erro) };
   }

@@ -44,6 +44,30 @@ inicial.
 O que não funciona no modo demonstração: push notifications (dependem da chave
 VAPID privada, que mora na API).
 
+## Tempo das tasks
+
+Cada task tem uma estimativa (só o admin define, nos formulários de criar e
+editar) e quatro tempos, medidos de dois jeitos diferentes:
+
+| Status | Como conta |
+| --- | --- |
+| A fazer | Sozinho, do momento em que a task nasce até sair de lá pela primeira vez |
+| Em andamento | Cronômetro: só corre com o play ligado |
+| Em revisão | Cronômetro: só corre com o play ligado |
+| Concluído | Sozinho, desde a entrega ("concluída há...") |
+
+O play aparece no card e no detalhe, para o responsável e para o admin, e só
+com a task em andamento ou em revisão — nos outros dois status não há nada para
+cronometrar. É um cronômetro por task: quem trabalha nela se reveza, e qualquer
+um dos dois pode parar o que o outro deixou ligado. Mudar o status para o
+cronômetro antes de mudar, senão o tempo de revisão entraria como tempo de
+desenvolvimento.
+
+Os dois endpoints que isso exige (`POST /tasks/:id/cronometro/iniciar` e
+`/parar`) **ainda não existem na API** — estão declarados em
+`src/lib/api/rest.ts`, com as regras que o servidor precisa repetir, e
+implementados de verdade no modo demonstração.
+
 ### Deploy só do front na Vercel
 
 Importe o repositório e faça deploy — **sem nenhuma variável de ambiente**. O

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -22,6 +22,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  EstimativaFields,
+  separarEstimativa,
+} from "@/components/tasks/estimativa-fields";
 import { updateTaskAction, type TaskFormState } from "@/lib/actions/tasks";
 import { PRIORITIES } from "@/lib/types";
 import type { Categoria, Priority, Task, User } from "@/lib/types";
@@ -58,6 +62,9 @@ export function TaskEditDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
+  const [estimativa, setEstimativa] = useState(() =>
+    separarEstimativa(task.estimativaMinutos)
+  );
   const [state, formAction, pending] = useActionState(
     updateTaskAction.bind(null, task.id),
     initialState
@@ -217,6 +224,18 @@ export function TaskEditDialog({
               )}
             </div>
           </div>
+
+          <EstimativaFields
+            horas={estimativa.horas}
+            minutos={estimativa.minutos}
+            onChange={(campo, valor) =>
+              setEstimativa((atual) => ({
+                ...atual,
+                [campo === "estimativaHoras" ? "horas" : "minutos"]: valor,
+              }))
+            }
+            fieldErrors={state.fieldErrors}
+          />
 
           <DialogFooter>
             <Button type="submit" size="lg" disabled={pending}>

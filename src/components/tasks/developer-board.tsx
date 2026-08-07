@@ -66,10 +66,12 @@ export function DeveloperBoard({
   tasks,
   developers,
   categorias,
+  currentUser,
 }: {
   tasks: Task[];
   developers: User[];
   categorias: Categoria[];
+  currentUser: User;
 }) {
   const categoriasById = new Map(categorias.map((c) => [c.id, c]));
   const [statuses, setStatuses] = useState<Status[]>(DEFAULT_STATUSES);
@@ -172,6 +174,7 @@ export function DeveloperBoard({
                       task={task}
                       responsavel={dev}
                       categoria={categoriasById.get(task.categoriaId)}
+                      currentUser={currentUser}
                     />
                   ))}
                 </div>

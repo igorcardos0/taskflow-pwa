@@ -65,6 +65,13 @@ export function estadoInicial(): EstadoDemo {
       criadoEm: emDias(-criadoHaDias),
       atualizadoEm: emDias(-criadoHaDias),
       criadoPorId: "user_admin",
+      // O que já saiu de "A fazer" começou no dia seguinte ao da criação, e o
+      // que está concluído foi entregue na véspera: assim os tempos de espera
+      // e de entrega abrem com valores plausíveis em vez de zero.
+      iniciadoEm:
+        resto.status === "A_FAZER" ? null : emDias(-criadoHaDias + 1),
+      concluidoEm: resto.status === "CONCLUIDO" ? emDias(-1) : null,
+      cronometro: null,
     })),
     inscricoesPush: [],
   };
