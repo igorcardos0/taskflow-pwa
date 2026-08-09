@@ -9,7 +9,7 @@ import { UserFormDialog } from "@/components/team/user-form-dialog";
 
 export default async function TeamPage() {
   const user = await getCurrentUser();
-  if (user.role !== "ADMIN") {
+  if (!user.isAdmin) {
     redirect("/dashboard");
   }
 

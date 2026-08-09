@@ -80,7 +80,7 @@ export function AppShell({
           {/* O menu ocupa o que sobra e o cronômetro fica colado embaixo. */}
           <div className="flex h-full flex-col">
             <NavLinks
-              role={user.role}
+              isAdmin={user.isAdmin}
               collapsed={collapsed}
               className="flex-1 p-3"
             />
@@ -104,7 +104,7 @@ export function AppShell({
           {/* O Link não desmonta o Sheet, então o drawer fecha na navegação. */}
           <div className="flex h-[calc(100%-3.5rem)] flex-col">
             <NavLinks
-              role={user.role}
+              isAdmin={user.isAdmin}
               className="flex-1 p-3"
               onNavigate={() => setDrawerOpen(false)}
             />

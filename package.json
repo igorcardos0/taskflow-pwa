@@ -14,7 +14,8 @@
     "db:up": "docker compose -f api/docker-compose.yml up -d",
     "db:down": "docker compose -f api/docker-compose.yml down",
     "db:reset": "docker compose -f api/docker-compose.yml down -v",
-    "db:migrate": "npm --prefix api run prisma:migrate",
+    "db:migrate": "npm --prefix api run prisma:deploy",
+    "db:migrate:dev": "npm --prefix api run prisma:migrate",
     "db:seed": "npm --prefix api run prisma:seed"
   },
   "dependencies": {

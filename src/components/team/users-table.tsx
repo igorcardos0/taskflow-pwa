@@ -17,7 +17,7 @@ import { Switch } from "@/components/ui/switch";
 import { UserAvatar } from "@/components/user-avatar";
 import { UserFormDialog } from "@/components/team/user-form-dialog";
 import { toggleUserActiveAction } from "@/lib/actions/users";
-import { ROLE_LABEL } from "@/lib/types";
+import { CARGO_LABEL } from "@/lib/types";
 import type { User } from "@/lib/types";
 
 export function UsersTable({
@@ -48,7 +48,7 @@ export function UsersTable({
           <TableRow>
             <TableHead>Nome</TableHead>
             <TableHead>Email</TableHead>
-            <TableHead>Papel</TableHead>
+            <TableHead>Cargo</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Ações</TableHead>
           </TableRow>
@@ -64,7 +64,10 @@ export function UsersTable({
               </TableCell>
               <TableCell className="text-muted-foreground">{user.email}</TableCell>
               <TableCell>
-                <Badge variant="outline">{ROLE_LABEL[user.role]}</Badge>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="outline">{CARGO_LABEL[user.cargo]}</Badge>
+                  {user.isAdmin && <Badge>Admin</Badge>}
+                </div>
               </TableCell>
               <TableCell>
                 <div className="flex items-center gap-2">

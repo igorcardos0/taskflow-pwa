@@ -4,20 +4,22 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import * as api from "@/lib/api";
 import { mensagemDe, toFormState } from "@/lib/api/errors";
-import { ROLES } from "@/lib/types";
+import { CARGOS } from "@/lib/types";
 import type { ResultadoAcao } from "@/lib/actions/tipos";
 
 const CreateUserSchema = z.object({
   nome: z.string().trim().min(2, { message: "O nome precisa ter ao menos 2 caracteres." }),
   email: z.email({ message: "Informe um email válido." }),
   senha: z.string().min(6, { message: "A senha precisa ter ao menos 6 caracteres." }),
-  role: z.enum(ROLES, { message: "Selecione um papel." }),
+  cargo: z.enum(CARGOS, { message: "Selecione um cargo." }),
+  isAdmin: z.coerce.boolean(),
 });
 
 const UpdateUserSchema = z.object({
   nome: z.string().trim().min(2, { message: "O nome precisa ter ao menos 2 caracteres." }),
   email: z.email({ message: "Informe um email válido." }),
-  role: z.enum(ROLES, { message: "Selecione um papel." }),
+  cargo: z.enum(CARGOS, { message: "Selecione um cargo." }),
+  isAdmin: z.coerce.boolean(),
   senha: z
     .union([
       z.string().min(6, {
@@ -57,7 +59,8 @@ export async function createUserAction(
     nome: formData.get("nome"),
     email: formData.get("email"),
     senha: formData.get("senha"),
-    role: formData.get("role"),
+    cargo: formData.get("cargo"),
+    isAdmin: formData.get("isAdmin"),
   });
 
   if (!parsed.success) {
@@ -82,7 +85,8 @@ export async function updateUserAction(
   const parsed = UpdateUserSchema.safeParse({
     nome: formData.get("nome"),
     email: formData.get("email"),
-    role: formData.get("role"),
+    cargo: formData.get("cargo"),
+    isAdmin: formData.get("isAdmin"),
     senha: formData.get("senha") || undefined,
   });
 
@@ -94,7 +98,8 @@ export async function updateUserAction(
     await api.updateUser(userId, {
       nome: parsed.data.nome,
       email: parsed.data.email,
-      role: parsed.data.role,
+      cargo: parsed.data.cargo,
+      isAdmin: parsed.data.isAdmin,
       senha: parsed.data.senha || undefined,
     });
   } catch (erro) {

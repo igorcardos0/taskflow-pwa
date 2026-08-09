@@ -13,6 +13,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -27,7 +28,7 @@ import {
   updateUserAction,
   type UserFormState,
 } from "@/lib/actions/users";
-import { ROLE_LABEL, ROLES } from "@/lib/types";
+import { CARGO_LABEL, CARGOS } from "@/lib/types";
 import type { User } from "@/lib/types";
 
 const initialState: UserFormState = {};
@@ -113,23 +114,33 @@ export function UserFormDialog({
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="role">Papel</Label>
+            <Label htmlFor="cargo">Cargo</Label>
             <Select
-              name="role"
-              items={ROLE_LABEL}
-              defaultValue={user?.role ?? "DEVELOPER"}
+              name="cargo"
+              items={CARGO_LABEL}
+              defaultValue={user?.cargo ?? "FULLSTACK"}
             >
-              <SelectTrigger id="role" className="w-full">
+              <SelectTrigger id="cargo" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ROLES.map((role) => (
-                  <SelectItem key={role} value={role}>
-                    {ROLE_LABEL[role]}
+                {CARGOS.map((cargo) => (
+                  <SelectItem key={cargo} value={cargo}>
+                    {CARGO_LABEL[cargo]}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="isAdmin"
+              name="isAdmin"
+              defaultChecked={user?.isAdmin ?? false}
+            />
+            <Label htmlFor="isAdmin" className="cursor-pointer font-normal">
+              É administrador
+            </Label>
           </div>
           <DialogFooter>
             <Button type="submit" disabled={pending}>

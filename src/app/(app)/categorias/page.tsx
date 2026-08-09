@@ -9,7 +9,7 @@ import { CategoriaFormDialog } from "@/components/categorias/categoria-form-dial
 
 export default async function CategoriasPage() {
   const user = await getCurrentUser();
-  if (user.role !== "ADMIN") {
+  if (!user.isAdmin) {
     redirect("/dashboard");
   }
 

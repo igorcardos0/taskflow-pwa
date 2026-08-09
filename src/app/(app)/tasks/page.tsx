@@ -18,7 +18,7 @@ export default async function TasksPage() {
       <PageHeader
         title="Tasks"
         description={
-          user.role === "ADMIN"
+          user.isAdmin
             ? "Board completo da equipe. Arraste os cards para mudar o status."
             : "Suas tasks. Você pode arrastar apenas os seus próprios cards."
         }
