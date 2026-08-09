@@ -1,9 +1,10 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { CheckIcon, PauseIcon, PlayIcon, TimerIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRelogio } from "@/components/tasks/task-cronometro";
 import {
   cancelarCronometroAction,
@@ -33,6 +34,7 @@ export function CronometroAtivo({
   collapsed?: boolean;
 }) {
   const [pendente, startTransition] = useTransition();
+  const [confirmFecharOpen, setConfirmFecharOpen] = useState(false);
   const rodando = task !== null && estaRodando(task);
   const agora = useRelogio(rodando);
 
@@ -75,19 +77,18 @@ export function CronometroAtivo({
 
   function fechar() {
     // Pausado já teve o tempo somado, então não há o que avisar. Rodando, sim:
-    // o que ainda não entrou no acumulado vai embora.
-    if (
-      rodando &&
-      !confirm(
-        "Cancelar o cronômetro? O tempo desde o último play será descartado — para guardá-lo, use o pausar.",
-      )
-    ) {
+    // o que ainda não entrou no acumulado vai embora — por isso só esse caso
+    // pede confirmação.
+    if (rodando) {
+      setConfirmFecharOpen(true);
       return;
     }
-    executar(
-      () => cancelarCronometroAction(task!.id),
-      rodando ? "Cronômetro cancelado." : "Task fechada do menu.",
-    );
+    executar(() => cancelarCronometroAction(task!.id), "Task fechada do menu.");
+  }
+
+  function confirmarFechar() {
+    setConfirmFecharOpen(false);
+    executar(() => cancelarCronometroAction(task!.id), "Cronômetro cancelado.");
   }
 
   const contador = formatarCronometro(segundos);
@@ -195,6 +196,18 @@ export function CronometroAtivo({
           </span>
         </Button>
       </div>
+
+      <ConfirmDialog
+        open={confirmFecharOpen}
+        onOpenChange={setConfirmFecharOpen}
+        title="Cancelar o cronômetro?"
+        description="O tempo desde o último play será descartado — para guardá-lo, use o pausar."
+        confirmLabel="Cancelar cronômetro"
+        cancelLabel="Voltar"
+        destructive
+        pending={pendente}
+        onConfirm={confirmarFechar}
+      />
     </div>
   );
 }

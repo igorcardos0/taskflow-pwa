@@ -1,10 +1,11 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ArchiveIcon, ExternalLinkIcon, PencilIcon, UsersIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { UserAvatar } from "@/components/user-avatar";
 import { RevelarSegredo } from "@/components/cofre/revelar-segredo";
 import { ItemFormDialog } from "@/components/cofre/item-form-dialog";
@@ -24,11 +25,10 @@ export function ItemAcessoCard({
   users: User[];
 }) {
   const [pending, startTransition] = useTransition();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   function arquivar() {
-    if (!confirm(`Arquivar "${item.titulo}"? Ele some da lista, mas continua no histórico de auditoria.`)) {
-      return;
-    }
+    setConfirmOpen(false);
     startTransition(async () => {
       const resultado = await arquivarAcessoAction(item.id);
       if (!resultado.ok) toast.error(resultado.mensagem);
@@ -108,7 +108,7 @@ export function ItemAcessoCard({
                 variant="ghost"
                 size="icon-sm"
                 disabled={pending}
-                onClick={arquivar}
+                onClick={() => setConfirmOpen(true)}
               >
                 <ArchiveIcon />
                 <span className="sr-only">Arquivar</span>
@@ -117,6 +117,17 @@ export function ItemAcessoCard({
           )}
         </div>
       </CardContent>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={`Arquivar "${item.titulo}"?`}
+        description="Ele some da lista, mas continua no histórico de auditoria."
+        confirmLabel="Arquivar"
+        destructive
+        pending={pending}
+        onConfirm={arquivar}
+      />
     </Card>
   );
 }

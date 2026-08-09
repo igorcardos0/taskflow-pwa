@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CategoriaBadge } from "@/components/categoria-badge";
 import { PriorityBadge } from "@/components/priority-badge";
 import { StatusBadge, STATUS_LABEL } from "@/components/status-badge";
@@ -55,6 +56,7 @@ export function TaskDetailDialog({
 }) {
   const [isPending, startTransition] = useTransition();
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   if (!task) return null;
 
@@ -83,13 +85,13 @@ export function TaskDetailDialog({
 
   function handleDelete() {
     if (!task) return;
-    if (!confirm("Excluir esta task? Essa ação não pode ser desfeita.")) return;
     startTransition(async () => {
       const resultado = await deleteTaskAction(task.id);
       if (!resultado.ok) {
         toast.error(resultado.mensagem);
         return;
       }
+      setDeleteOpen(false);
       toast.success("Task excluída.");
       onOpenChange(false);
     });
@@ -192,7 +194,7 @@ export function TaskDetailDialog({
             </Button>
             <Button
               variant="destructive"
-              onClick={handleDelete}
+              onClick={() => setDeleteOpen(true)}
               disabled={isPending}
             >
               Excluir
@@ -207,6 +209,16 @@ export function TaskDetailDialog({
           </DialogFooter>
         )}
       </DialogContent>
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Excluir esta task?"
+        description="Essa ação não pode ser desfeita."
+        confirmLabel="Excluir"
+        destructive
+        pending={isPending}
+        onConfirm={handleDelete}
+      />
     </Dialog>
   );
 }
