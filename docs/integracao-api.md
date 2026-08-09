@@ -52,14 +52,34 @@ apontando para ela, e o `onDelete: Restrict` do banco impede o contrário.
 ### Tasks
 | Método | Rota | Quem | Notas |
 | --- | --- | --- | --- |
-| GET | `/tasks` | ✓ | **Developer recebe só as próprias.** Filtros: `busca`, `status`, `prioridade`, `categoriaId`, `projeto`, `responsavelId`, `prazo` (`atrasadas`/`hoje`/`semana`) |
-| GET | `/tasks/:id` | ✓ | Fora do escopo → **404** (não 403: não revela que existe) |
+| GET | `/tasks` | ✓ | **Developer recebe só as próprias.** **Exclui as arquivadas** salvo `incluirArquivadas=true`. Filtros: `busca`, `status`, `prioridade`, `categoriaId`, `projeto`, `responsavelId`, `prazo` (`atrasadas`/`hoje`/`semana`) |
+| GET | `/tasks/cronometro-ativo` | ✓ | A task cronometrada pelo usuário, ou `null`. Declarada antes de `/tasks/:id` |
+| GET | `/tasks/historico` | ✓ | Só as arquivadas, mais recente primeiro. Paginado: `{ itens, total, pagina, porPagina }`. Filtros: `busca`, `prioridade`, `categoriaId`, `projeto`, `responsavelId`, `de`, `ate` |
+| GET | `/tasks/:id` | ✓ | Fora do escopo → **404** (não 403: não revela que existe). Arquivada continua legível |
 | POST | `/tasks` | A | `status` e `criadoPorId` vêm do servidor |
 | PATCH | `/tasks/:id` | A | |
 | PATCH | `/tasks/:id/status` | ✓ | Admin move qualquer uma; developer só onde é responsável |
+| POST | `/tasks/:id/cronometro/iniciar` | ✓ | Responsável ou admin. Fecha a sessão aberta em outra task |
+| POST | `/tasks/:id/cronometro/parar` | ✓ | **Pausa**: soma o tempo e mantém a sessão |
+| DELETE | `/tasks/:id/cronometro` | ✓ | Cancela: fecha a sessão **sem** somar. Devolve a task |
 | DELETE | `/tasks/:id` | A | 204 |
 
 Toda task vem com `categoria`, `responsavel` e `criadoPor` embutidos.
+
+#### Arquivamento
+
+Uma task concluída fica **7 dias** no quadro e depois é considerada arquivada:
+
+```
+arquivada ⟺ status = CONCLUIDO  e  concluidoEm < agora − 7 dias
+```
+
+Não há coluna nem job — o corte é calculado na leitura, e o campo booleano
+`arquivada` vem calculado no payload para que cliente e servidor não julguem a
+fronteira com relógios diferentes. **Toda escrita numa task arquivada responde
+409 `TASK_ARQUIVADA`**: editar, mudar status, excluir e as três rotas de
+cronômetro. É daí que vem a imutabilidade do histórico — a linha não muda de
+tabela.
 
 ### Push
 | Método | Rota | Quem |
@@ -101,6 +121,10 @@ formulários do front já consomem — `src/lib/api/errors.ts` faz a tradução:
 | `TASK_NAO_ENCONTRADA` | 404 | Task não encontrada. |
 | `USUARIO_NAO_ENCONTRADO` | 404 | Usuário não encontrado. |
 | `CATEGORIA_NAO_ENCONTRADA` | 404/422 | Categoria não encontrada. |
+| `TASK_ARQUIVADA` | 409 | Essa task está no histórico e não pode mais ser alterada. |
+| `CRONOMETRO_JA_RODANDO` | 409 | O cronômetro dessa task já está rodando. |
+| `CRONOMETRO_PARADO` | 409 | O cronômetro dessa task não está rodando. |
+| `STATUS_SEM_CRONOMETRO` | 422 | O cronômetro só roda com a task em andamento ou em revisão. |
 | `EMAIL_EM_USO` | 409 | Já existe um usuário com esse email. |
 | `NOME_EM_USO` | 409 | Já existe uma categoria com esse nome. |
 | `CATEGORIA_DESATIVADA` | 422 | Essa categoria está desativada. |

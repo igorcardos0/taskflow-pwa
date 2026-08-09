@@ -96,7 +96,7 @@ openssl rand -base64 48        # cole o resultado em SESSION_SECRET nos DOIS
 
 # 3. Banco (MySQL 8 em container) + schema + dados iniciais
 npm run db:up
-npm run db:migrate
+npm run db:migrate             # = prisma migrate deploy
 npm run db:seed
 
 # 4. Dois terminais
@@ -111,6 +111,22 @@ npm run dev                    # Front → http://localhost:3000
 | `admin@taskflow.local` | `admin123` | Administrador |
 | `dev1@taskflow.local` | `dev123` | Desenvolvedor |
 | `dev2@taskflow.local` | `dev123` | Desenvolvedor |
+
+### Por que `migrate deploy` e não `migrate dev`
+
+O usuário `taskflow` do `api/docker-compose.yml` só tem `GRANT ALL ON taskflow.*`,
+e o `prisma migrate dev` precisa criar um shadow database para conferir o schema —
+o que dá `P3014`. Por isso `db:migrate` roda `migrate deploy`, que aplica os
+arquivos de migration direto.
+
+Para gerar o SQL de uma alteração no `schema.prisma`, use
+`npm --prefix api run prisma:diff`, cole a saída num
+`api/prisma/migrations/<timestamp>_<nome>/migration.sql` e rode `db:migrate`.
+Se preferir o fluxo normal do `migrate dev`, libere o shadow db como root:
+
+```sql
+GRANT ALL PRIVILEGES ON `prisma_migrate_shadow_db%`.* TO 'taskflow'@'%';
+```
 
 ## Push notifications
 
