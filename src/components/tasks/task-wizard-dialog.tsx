@@ -211,6 +211,7 @@ export function TaskWizardDialog({
                   variant="outline"
                   size="sm"
                   className="mt-3"
+                  nativeButton={false}
                   render={<Link href="/categorias" />}
                 >
                   Criar categorias
