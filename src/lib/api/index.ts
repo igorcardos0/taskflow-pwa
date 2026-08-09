@@ -15,13 +15,19 @@ const impl: typeof rest = MODO_DEMO ? demo : rest;
 
 export type {
   CategoriaComContagem,
+  DadosItemAcesso,
+  FiltrosAuditoria,
+  FiltrosHistorico,
   InscricaoPush,
+  PaginaHistorico,
+  RespostaConfirmacaoSenha,
   RespostaLogin,
 } from "@/lib/api/rest";
 
 export const {
   login,
   me,
+  confirmarSenhaVault,
   listUsers,
   listUsuariosVisiveis,
   createUser,
@@ -34,6 +40,7 @@ export const {
   createCategoria,
   updateCategoria,
   listTasks,
+  listHistorico,
   findTaskById,
   createTask,
   updateTask,
@@ -46,4 +53,14 @@ export const {
   inscreverPush,
   desinscreverPush,
   enviarPushTeste,
+  listAcessos,
+  getAcesso,
+  createAcesso,
+  updateAcesso,
+  arquivarAcesso,
+  revelarSegredo,
+  listCompartilhamentos,
+  compartilharAcesso,
+  revogarCompartilhamento,
+  listAuditoria,
 } = impl;

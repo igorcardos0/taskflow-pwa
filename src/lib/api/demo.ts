@@ -3,21 +3,45 @@ import { redirect } from "next/navigation";
 import { ApiError } from "@/lib/api/errors";
 import {
   assinarTokenDemo,
+  assinarTokenVaultDemo,
   decrypt,
+  decryptVaultToken,
   deleteSession,
   getSessionCookieValue,
 } from "@/lib/session";
 import { ehCronometravel } from "@/lib/types";
-import type { Categoria, Priority, Role, Status, Task, User } from "@/lib/types";
+import type {
+  AcaoAcesso,
+  Cargo,
+  Categoria,
+  CompartilhamentoAcesso,
+  ItemAcesso,
+  PaginaAuditoria,
+  Priority,
+  Status,
+  Task,
+  User,
+} from "@/lib/types";
 import {
   carregarEstado,
+  LIMITE_AUDITORIA,
   salvarEstado,
+  type CompartilhamentoDemo,
   type EstadoDemo,
+  type ItemAcessoDemo,
+  type TaskArmazenada,
   type UsuarioDemo,
 } from "@/lib/api/demo-estado";
+import { TASKS_HISTORICO_DEMO } from "@/lib/api/demo-dados";
+import { DIAS_ATE_ARQUIVAR } from "@/lib/task-utils";
 import type {
   CategoriaComContagem,
+  DadosItemAcesso,
+  FiltrosAuditoria,
+  FiltrosHistorico,
   InscricaoPush,
+  PaginaHistorico,
+  RespostaConfirmacaoSenha,
   RespostaLogin,
 } from "@/lib/api/rest";
 
@@ -45,7 +69,8 @@ function publico(usuario: UsuarioDemo): User {
     id: usuario.id,
     nome: usuario.nome,
     email: usuario.email,
-    role: usuario.role,
+    cargo: usuario.cargo,
+    isAdmin: usuario.isAdmin,
     ativo: usuario.ativo,
     criadoEm: usuario.criadoEm,
   };
@@ -74,7 +99,8 @@ async function usuarioAtual(estado: EstadoDemo) {
       nome: sessao.nome,
       email: sessao.email,
       senha: "",
-      role: sessao.role,
+      cargo: sessao.cargo,
+      isAdmin: sessao.isAdmin,
       ativo: true,
       criadoEm: new Date().toISOString(),
     };
@@ -124,7 +150,8 @@ export async function login(
 
   const { accessToken, expiraEm } = await assinarTokenDemo({
     sub: usuario.id,
-    role: usuario.role,
+    cargo: usuario.cargo,
+    isAdmin: usuario.isAdmin,
     nome: usuario.nome,
     email: usuario.email,
     tv: 0,
@@ -142,6 +169,17 @@ export async function me(): Promise<User> {
   return publico(atual);
 }
 
+/** Step-up pra revelar um segredo do cofre — não troca a sessão principal. */
+export async function confirmarSenhaVault(
+  senha: string,
+): Promise<RespostaConfirmacaoSenha> {
+  const { atual } = await contexto();
+  if (atual.senha !== senha) {
+    throw deCampo(400, "SENHA_INCORRETA", "senha", "Senha incorreta.");
+  }
+  return assinarTokenVaultDemo(atual.id);
+}
+
 // ── Usuários ─────────────────────────────────────────────────────────────
 
 export async function listUsers(): Promise<User[]> {
@@ -151,7 +189,7 @@ export async function listUsers(): Promise<User[]> {
 
 export async function listUsuariosVisiveis(): Promise<User[]> {
   const { estado, atual } = await contexto();
-  if (atual.role === "ADMIN") return estado.usuarios.map(publico).sort(porNome);
+  if (atual.isAdmin) return estado.usuarios.map(publico).sort(porNome);
 
   // Developer enxerga só quem aparece nas próprias tasks, mais ele mesmo.
   const ids = new Set<string>([atual.id]);
@@ -193,7 +231,8 @@ export async function createUser(input: {
   nome: string;
   email: string;
   senha: string;
-  role: Role;
+  cargo: Cargo;
+  isAdmin: boolean;
 }): Promise<User> {
   const estado = await carregarEstado();
   garantirEmailLivre(estado, input.email);
@@ -203,7 +242,8 @@ export async function createUser(input: {
     nome: input.nome,
     email: input.email,
     senha: input.senha,
-    role: input.role,
+    cargo: input.cargo,
+    isAdmin: input.isAdmin,
     ativo: true,
     criadoEm: new Date().toISOString(),
   };
@@ -215,7 +255,13 @@ export async function createUser(input: {
 
 export async function updateUser(
   id: string,
-  input: { nome?: string; email?: string; role?: Role; senha?: string },
+  input: {
+    nome?: string;
+    email?: string;
+    cargo?: Cargo;
+    isAdmin?: boolean;
+    senha?: string;
+  },
 ): Promise<User> {
   const estado = await carregarEstado();
   const usuario = estado.usuarios.find((u) => u.id === id);
@@ -224,7 +270,8 @@ export async function updateUser(
 
   if (input.nome !== undefined) usuario.nome = input.nome;
   if (input.email !== undefined) usuario.email = input.email;
-  if (input.role !== undefined) usuario.role = input.role;
+  if (input.cargo !== undefined) usuario.cargo = input.cargo;
+  if (input.isAdmin !== undefined) usuario.isAdmin = input.isAdmin;
   if (input.senha) usuario.senha = input.senha;
   await salvarEstado(estado);
 
@@ -366,22 +413,153 @@ export async function updateCategoria(
 const maisNovaPrimeiro = (a: Task, b: Task) =>
   b.criadoEm.localeCompare(a.criadoEm);
 
-export async function listTasks(): Promise<Task[]> {
+const MS_POR_DIA = 24 * 60 * 60 * 1000;
+
+/** Instante antes do qual uma task concluída já está no histórico. */
+function corteDeArquivamento(agora = Date.now()) {
+  return agora - DIAS_ATE_ARQUIVAR * MS_POR_DIA;
+}
+
+/**
+ * Acrescenta o `arquivada` calculado, como o `montarTask` da API faz. O corte
+ * vem de fora para a lista inteira ser julgada contra o mesmo instante.
+ */
+function comArquivada(task: TaskArmazenada, corte = corteDeArquivamento()): Task {
+  return {
+    ...task,
+    arquivada:
+      task.status === "CONCLUIDO" &&
+      task.concluidoEm !== null &&
+      new Date(task.concluidoEm).getTime() < corte,
+  };
+}
+
+/**
+ * O histórico da demonstração, hidratado a partir da constante estática.
+ *
+ * Não sai do cookie: tasks arquivadas são imutáveis, então não precisam do
+ * estado mutável — e não gastam o orçamento de bytes que as edições de quem
+ * está testando precisam.
+ */
+function historicoDemo(): Task[] {
+  return TASKS_HISTORICO_DEMO.map(
+    ({ prazoEmDias, criadoHaDias, concluidoHaDias, ...resto }) => ({
+      ...resto,
+      prazo: emDias(prazoEmDias),
+      criadoEm: emDias(-criadoHaDias),
+      atualizadoEm: emDias(-concluidoHaDias),
+      criadoPorId: "user_admin",
+      iniciadoEm: emDias(-criadoHaDias + 1),
+      concluidoEm: emDias(-concluidoHaDias),
+      cronometro: null,
+      arquivada: true,
+    }),
+  );
+}
+
+function emDias(dias: number) {
+  const data = new Date();
+  data.setDate(data.getDate() + dias);
+  return data.toISOString();
+}
+
+/**
+ * O quadro é uma janela móvel de 7 dias na coluna "Concluído". O histórico
+ * estático nunca aparece aqui — mesmo com `incluirArquivadas`, que existe só
+ * para o dashboard não perder a contagem real de concluídas do estado vivo.
+ */
+export async function listTasks(opcoes?: {
+  incluirArquivadas?: boolean;
+}): Promise<Task[]> {
   const { estado, atual } = await contexto();
+  const corte = corteDeArquivamento();
   return estado.tasks
-    .filter((t) => atual.role === "ADMIN" || t.responsavelId === atual.id)
+    .filter((t) => atual.isAdmin || t.responsavelId === atual.id)
+    .map((t) => comArquivada(t, corte))
+    .filter((t) => opcoes?.incluirArquivadas || !t.arquivada)
     .sort(maisNovaPrimeiro);
+}
+
+/** Só o que já saiu do quadro. Somente leitura, por definição. */
+export async function listHistorico(
+  filtros: FiltrosHistorico = {},
+): Promise<PaginaHistorico> {
+  const { estado, atual } = await contexto();
+  const corte = corteDeArquivamento();
+
+  // O estático mais o que foi concluído há mais de 7 dias durante a sessão.
+  const arquivadas = [
+    ...historicoDemo(),
+    ...estado.tasks.map((t) => comArquivada(t, corte)).filter((t) => t.arquivada),
+  ];
+
+  const busca = filtros.busca?.trim().toLowerCase();
+  const de = filtros.de ? new Date(filtros.de).getTime() : null;
+  const ate = filtros.ate ? new Date(filtros.ate).getTime() : null;
+
+  const filtradas = arquivadas
+    .filter((t) => atual.isAdmin || t.responsavelId === atual.id)
+    .filter(
+      (t) =>
+        !atual.isAdmin ||
+        !filtros.responsavelId ||
+        t.responsavelId === filtros.responsavelId,
+    )
+    .filter((t) => !busca || t.titulo.toLowerCase().includes(busca))
+    .filter((t) => !filtros.prioridade || t.prioridade === filtros.prioridade)
+    .filter((t) => !filtros.categoriaId || t.categoriaId === filtros.categoriaId)
+    .filter((t) => !filtros.projeto || t.projeto === filtros.projeto)
+    .filter((t) => {
+      const concluida = new Date(t.concluidoEm!).getTime();
+      return (de === null || concluida >= de) && (ate === null || concluida <= ate);
+    })
+    // A mais recentemente concluída primeiro.
+    .sort((a, b) => b.concluidoEm!.localeCompare(a.concluidoEm!));
+
+  const pagina = filtros.pagina ?? 1;
+  const porPagina = filtros.porPagina ?? 20;
+  const inicio = (pagina - 1) * porPagina;
+
+  return {
+    itens: filtradas.slice(inicio, inicio + porPagina),
+    total: filtradas.length,
+    pagina,
+    porPagina,
+  };
 }
 
 export async function findTaskById(id: string): Promise<Task> {
   const { estado, atual } = await contexto();
-  const task = estado.tasks.find((t) => t.id === id);
+  const corte = corteDeArquivamento();
+  const task =
+    estado.tasks.map((t) => comArquivada(t, corte)).find((t) => t.id === id) ??
+    // O detalhe da task no histórico precisa abrir: o que ela perde é a
+    // escrita, não a leitura.
+    historicoDemo().find((t) => t.id === id);
   // Fora do escopo responde 404, não 403: não revela que a task existe.
   if (!task) throw naoEncontrada();
-  if (atual.role !== "ADMIN" && task.responsavelId !== atual.id) {
+  if (!atual.isAdmin && task.responsavelId !== atual.id) {
     throw naoEncontrada();
   }
   return task;
+}
+
+/**
+ * O histórico é somente leitura, e é o servidor que garante isso — não a UI.
+ * Todo caminho de escrita passa por aqui, como no `TasksService` da API.
+ */
+function garantirNaoArquivada(task: TaskArmazenada) {
+  if (
+    task.status === "CONCLUIDO" &&
+    task.concluidoEm !== null &&
+    new Date(task.concluidoEm).getTime() < corteDeArquivamento()
+  ) {
+    throw new ApiError(
+      409,
+      "TASK_ARQUIVADA",
+      "Essa task está no histórico e não pode mais ser alterada.",
+    );
+  }
 }
 
 function validarCategoria(
@@ -411,7 +589,7 @@ function validarCategoria(
 
 function validarResponsavel(estado: EstadoDemo, id: string) {
   const responsavel = estado.usuarios.find((u) => u.id === id);
-  if (!responsavel || !responsavel.ativo || responsavel.role !== "DEVELOPER") {
+  if (!responsavel || !responsavel.ativo) {
     throw deCampo(
       422,
       "RESPONSAVEL_INVALIDO",
@@ -436,7 +614,7 @@ export async function createTask(input: {
   validarResponsavel(estado, input.responsavelId);
 
   const agora = new Date().toISOString();
-  const task: Task = {
+  const task: TaskArmazenada = {
     id: gerarId("task"),
     titulo: input.titulo,
     descricao: input.descricao || null,
@@ -461,7 +639,7 @@ export async function createTask(input: {
   estado.tasks.push(task);
   await salvarEstado(estado);
 
-  return task;
+  return comArquivada(task);
 }
 
 export async function updateTask(
@@ -480,6 +658,7 @@ export async function updateTask(
   const estado = await carregarEstado();
   const task = estado.tasks.find((t) => t.id === id);
   if (!task) throw naoEncontrada();
+  garantirNaoArquivada(task);
 
   if (input.categoriaId) {
     validarCategoria(estado, input.categoriaId, task.categoriaId);
@@ -503,7 +682,7 @@ export async function updateTask(
   task.atualizadoEm = new Date().toISOString();
   await salvarEstado(estado);
 
-  return task;
+  return comArquivada(task);
 }
 
 export async function updateTaskStatus(
@@ -515,13 +694,14 @@ export async function updateTaskStatus(
   if (!task) throw naoEncontrada();
 
   // Admin move qualquer uma; developer só as próprias.
-  if (atual.role !== "ADMIN" && task.responsavelId !== atual.id) {
+  if (!atual.isAdmin && task.responsavelId !== atual.id) {
     throw new ApiError(
       403,
       "NAO_E_SUA_TASK",
       "Você só pode alterar o status das suas próprias tasks.",
     );
   }
+  garantirNaoArquivada(task);
 
   const agora = new Date();
 
@@ -542,7 +722,7 @@ export async function updateTaskStatus(
   task.atualizadoEm = agora.toISOString();
   await salvarEstado(estado);
 
-  return task;
+  return comArquivada(task);
 }
 
 // ── Cronômetro ───────────────────────────────────────────────────────────
@@ -552,7 +732,7 @@ export async function updateTaskStatus(
  * mexe na sessão: quem decide se ela fica aberta (pausa) ou fecha (cancelar,
  * conclusão, mudança de status) é o chamador.
  */
-function acumularTempo(task: Task, agora: Date) {
+function acumularTempo(task: TaskArmazenada, agora: Date) {
   if (!task.cronometro?.rodandoDesde) return;
 
   const segundos = Math.max(
@@ -571,14 +751,14 @@ function acumularTempo(task: Task, agora: Date) {
 }
 
 /** Soma o que estava correndo e fecha a sessão. */
-function encerrarCronometro(task: Task, agora: Date) {
+function encerrarCronometro(task: TaskArmazenada, agora: Date) {
   acumularTempo(task, agora);
   task.cronometro = null;
 }
 
 /** Mesma regra do status: o admin opera qualquer task, o dev só as dele. */
-function garantirQuePodeCronometrar(task: Task, atual: UsuarioDemo) {
-  if (atual.role !== "ADMIN" && task.responsavelId !== atual.id) {
+function garantirQuePodeCronometrar(task: TaskArmazenada, atual: UsuarioDemo) {
+  if (!atual.isAdmin && task.responsavelId !== atual.id) {
     throw new ApiError(
       403,
       "NAO_E_SUA_TASK",
@@ -631,7 +811,7 @@ export async function iniciarCronometro(id: string): Promise<Task> {
   };
   await salvarEstado(estado);
 
-  return task;
+  return comArquivada(task);
 }
 
 /**
@@ -648,15 +828,14 @@ export async function cancelarCronometro(id: string): Promise<Task> {
   task.cronometro = null;
   await salvarEstado(estado);
 
-  return task;
+  return comArquivada(task);
 }
 
 /** A task que o usuário está tocando agora — rodando ou pausada. */
 export async function cronometroAtivo(): Promise<Task | null> {
   const { estado, atual } = await contexto();
-  return (
-    estado.tasks.find((t) => t.cronometro?.usuarioId === atual.id) ?? null
-  );
+  const task = estado.tasks.find((t) => t.cronometro?.usuarioId === atual.id);
+  return task ? comArquivada(task) : null;
 }
 
 export async function pararCronometro(id: string): Promise<Task> {
@@ -677,13 +856,14 @@ export async function pararCronometro(id: string): Promise<Task> {
   acumularTempo(task, new Date());
   await salvarEstado(estado);
 
-  return task;
+  return comArquivada(task);
 }
 
 export async function deleteTask(id: string): Promise<void> {
   const estado = await carregarEstado();
   const indice = estado.tasks.findIndex((t) => t.id === id);
   if (indice < 0) throw naoEncontrada();
+  garantirNaoArquivada(estado.tasks[indice]);
 
   estado.tasks.splice(indice, 1);
   await salvarEstado(estado);
@@ -721,4 +901,366 @@ export async function enviarPushTeste(): Promise<{
     "PUSH_INDISPONIVEL",
     "As notificações push dependem do backend, que ainda está em desenvolvimento.",
   );
+}
+
+// ── Cofre de acessos ─────────────────────────────────────────────────────
+// Mesmas regras do `AcessosService` da API: admin vê tudo; qualquer outro só
+// o que é dono ou o que foi compartilhado (e ainda não expirou) com ele.
+// `segredo` fica em texto puro no estado — o sandbox já guarda a senha dos
+// usuários assim, e não há banco de verdade para um dump revelar.
+
+function montarItemAcesso(
+  item: ItemAcessoDemo,
+  usuario: UsuarioDemo,
+  usuariosById: Map<string, UsuarioDemo>,
+): ItemAcesso {
+  return {
+    id: item.id,
+    titulo: item.titulo,
+    tipo: item.tipo,
+    projeto: item.projeto,
+    login: item.login,
+    url: item.url,
+    notas: item.notas,
+    expiraEm: item.expiraEm,
+    arquivado: item.arquivado,
+    donoId: item.donoId,
+    donoNome: usuariosById.get(item.donoId)?.nome ?? "—",
+    criadoEm: item.criadoEm,
+    atualizadoEm: item.atualizadoEm,
+    podeGerenciar: usuario.isAdmin || item.donoId === usuario.id,
+    expirado:
+      item.expiraEm !== null && new Date(item.expiraEm).getTime() < Date.now(),
+  };
+}
+
+function montarCompartilhamento(
+  compartilhamento: CompartilhamentoDemo,
+  usuariosById: Map<string, UsuarioDemo>,
+): CompartilhamentoAcesso {
+  const usuario = usuariosById.get(compartilhamento.usuarioId);
+  return {
+    id: compartilhamento.id,
+    itemId: compartilhamento.itemId,
+    usuarioId: compartilhamento.usuarioId,
+    usuarioNome: usuario?.nome ?? "—",
+    usuarioEmail: usuario?.email ?? "",
+    concedidoPorId: compartilhamento.concedidoPorId,
+    expiraEm: compartilhamento.expiraEm,
+    criadoEm: compartilhamento.criadoEm,
+    expirado:
+      compartilhamento.expiraEm !== null &&
+      new Date(compartilhamento.expiraEm).getTime() < Date.now(),
+  };
+}
+
+function itemVisivel(
+  item: ItemAcessoDemo,
+  usuario: UsuarioDemo,
+  estado: EstadoDemo,
+) {
+  if (usuario.isAdmin || item.donoId === usuario.id) return true;
+  const compartilhamento = estado.compartilhamentos.find(
+    (c) => c.itemId === item.id && c.usuarioId === usuario.id,
+  );
+  if (!compartilhamento) return false;
+  return (
+    compartilhamento.expiraEm === null ||
+    new Date(compartilhamento.expiraEm).getTime() > Date.now()
+  );
+}
+
+/** Mesma regra do status da task: admin gerencia tudo, dono gerencia o seu. */
+function garantirPodeGerenciar(item: ItemAcessoDemo, usuario: UsuarioDemo) {
+  if (usuario.isAdmin || item.donoId === usuario.id) return;
+  throw new ApiError(
+    403,
+    "SEM_PERMISSAO",
+    "Só o dono ou um administrador pode gerenciar este item.",
+  );
+}
+
+function itemNaoEncontrado() {
+  return new ApiError(404, "ITEM_NAO_ENCONTRADO", "Item não encontrado.");
+}
+
+/**
+ * Cada revelação de segredo grava uma linha; sem limite, uma sessão de teste
+ * mais longa estouraria o orçamento de bytes do cookie — mantém só as mais
+ * recentes.
+ */
+function registrarAuditoria(
+  estado: EstadoDemo,
+  itemId: string,
+  usuarioId: string,
+  acao: AcaoAcesso,
+) {
+  estado.auditorias.push({
+    id: gerarId("aud"),
+    itemId,
+    usuarioId,
+    acao,
+    criadoEm: new Date().toISOString(),
+  });
+  if (estado.auditorias.length > LIMITE_AUDITORIA) {
+    estado.auditorias.splice(0, estado.auditorias.length - LIMITE_AUDITORIA);
+  }
+}
+
+export async function listAcessos(opcoes?: {
+  arquivados?: boolean;
+}): Promise<ItemAcesso[]> {
+  const { estado, atual } = await contexto();
+  const usuariosById = new Map(estado.usuarios.map((u) => [u.id, u]));
+  const arquivados = opcoes?.arquivados === true;
+
+  return estado.itensAcesso
+    .filter((item) => item.arquivado === arquivados)
+    .filter((item) => itemVisivel(item, atual, estado))
+    .map((item) => montarItemAcesso(item, atual, usuariosById))
+    .sort((a, b) => a.titulo.localeCompare(b.titulo, "pt-BR"));
+}
+
+export async function getAcesso(id: string): Promise<ItemAcesso> {
+  const { estado, atual } = await contexto();
+  const item = estado.itensAcesso.find((i) => i.id === id);
+  if (!item || !itemVisivel(item, atual, estado)) throw itemNaoEncontrado();
+
+  const usuariosById = new Map(estado.usuarios.map((u) => [u.id, u]));
+  return montarItemAcesso(item, atual, usuariosById);
+}
+
+export async function createAcesso(
+  input: DadosItemAcesso & { segredo: string },
+): Promise<ItemAcesso> {
+  const { estado, atual } = await contexto();
+  const agora = new Date().toISOString();
+
+  const item: ItemAcessoDemo = {
+    id: gerarId("item"),
+    titulo: input.titulo,
+    tipo: input.tipo,
+    projeto: input.projeto,
+    login: input.login,
+    url: input.url,
+    notas: input.notas,
+    segredo: input.segredo,
+    expiraEm: input.expiraEm,
+    arquivado: false,
+    donoId: atual.id,
+    criadoEm: agora,
+    atualizadoEm: agora,
+  };
+  estado.itensAcesso.push(item);
+  registrarAuditoria(estado, item.id, atual.id, "CRIOU");
+  await salvarEstado(estado);
+
+  const usuariosById = new Map(estado.usuarios.map((u) => [u.id, u]));
+  return montarItemAcesso(item, atual, usuariosById);
+}
+
+export async function updateAcesso(
+  id: string,
+  input: Partial<DadosItemAcesso>,
+): Promise<ItemAcesso> {
+  const { estado, atual } = await contexto();
+  const item = estado.itensAcesso.find((i) => i.id === id);
+  if (!item) throw itemNaoEncontrado();
+  garantirPodeGerenciar(item, atual);
+
+  if (input.titulo !== undefined) item.titulo = input.titulo;
+  if (input.tipo !== undefined) item.tipo = input.tipo;
+  if (input.projeto !== undefined) item.projeto = input.projeto;
+  if (input.login !== undefined) item.login = input.login;
+  if (input.url !== undefined) item.url = input.url;
+  if (input.notas !== undefined) item.notas = input.notas;
+  if (input.segredo !== undefined) item.segredo = input.segredo;
+  if (input.expiraEm !== undefined) item.expiraEm = input.expiraEm;
+  item.atualizadoEm = new Date().toISOString();
+
+  registrarAuditoria(estado, id, atual.id, "EDITOU");
+  await salvarEstado(estado);
+
+  const usuariosById = new Map(estado.usuarios.map((u) => [u.id, u]));
+  return montarItemAcesso(item, atual, usuariosById);
+}
+
+export async function arquivarAcesso(id: string): Promise<void> {
+  const { estado, atual } = await contexto();
+  const item = estado.itensAcesso.find((i) => i.id === id);
+  if (!item) throw itemNaoEncontrado();
+  garantirPodeGerenciar(item, atual);
+
+  item.arquivado = true;
+  registrarAuditoria(estado, id, atual.id, "ARQUIVOU");
+  await salvarEstado(estado);
+}
+
+/**
+ * O único ponto que devolve o segredo em texto puro. Exige um `vaultToken`
+ * válido (emitido por `confirmarSenhaVault`) pro usuário atual — mesma regra
+ * do `VaultStepUpGuard` da API real.
+ */
+export async function revelarSegredo(
+  id: string,
+  finalidade: "visualizar" | "copiar",
+  vaultToken: string,
+): Promise<{ segredo: string }> {
+  const { estado, atual } = await contexto();
+  const item = estado.itensAcesso.find((i) => i.id === id);
+  if (!item || !itemVisivel(item, atual, estado)) throw itemNaoEncontrado();
+
+  const confirmadoPor = await decryptVaultToken(vaultToken);
+  if (confirmadoPor !== atual.id) {
+    throw new ApiError(
+      401,
+      "CONFIRMACAO_NECESSARIA",
+      "Confirme sua senha para revelar este segredo.",
+    );
+  }
+
+  registrarAuditoria(
+    estado,
+    id,
+    atual.id,
+    finalidade === "copiar" ? "COPIOU" : "VISUALIZOU",
+  );
+  await salvarEstado(estado);
+  return { segredo: item.segredo };
+}
+
+export async function listCompartilhamentos(
+  itemId: string,
+): Promise<CompartilhamentoAcesso[]> {
+  const { estado, atual } = await contexto();
+  const item = estado.itensAcesso.find((i) => i.id === itemId);
+  if (!item) throw itemNaoEncontrado();
+  garantirPodeGerenciar(item, atual);
+
+  const usuariosById = new Map(estado.usuarios.map((u) => [u.id, u]));
+  return estado.compartilhamentos
+    .filter((c) => c.itemId === itemId)
+    .map((c) => montarCompartilhamento(c, usuariosById))
+    .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+}
+
+/** Compartilhar de novo com quem já tem acesso só atualiza o prazo. */
+export async function compartilharAcesso(
+  itemId: string,
+  input: { usuarioId: string; expiraEm: string | null },
+): Promise<CompartilhamentoAcesso> {
+  const { estado, atual } = await contexto();
+  const item = estado.itensAcesso.find((i) => i.id === itemId);
+  if (!item) throw itemNaoEncontrado();
+  garantirPodeGerenciar(item, atual);
+
+  if (input.usuarioId === item.donoId) {
+    throw deCampo(422, "JA_E_DONO", "usuarioId", "O dono já enxerga este item.");
+  }
+  const alvo = estado.usuarios.find((u) => u.id === input.usuarioId);
+  if (!alvo || !alvo.ativo) {
+    throw deCampo(
+      422,
+      "USUARIO_INVALIDO",
+      "usuarioId",
+      "Selecione um usuário ativo.",
+    );
+  }
+
+  let compartilhamento = estado.compartilhamentos.find(
+    (c) => c.itemId === itemId && c.usuarioId === input.usuarioId,
+  );
+  if (compartilhamento) {
+    compartilhamento.expiraEm = input.expiraEm;
+    compartilhamento.concedidoPorId = atual.id;
+  } else {
+    compartilhamento = {
+      id: gerarId("shr"),
+      itemId,
+      usuarioId: input.usuarioId,
+      concedidoPorId: atual.id,
+      expiraEm: input.expiraEm,
+      criadoEm: new Date().toISOString(),
+    };
+    estado.compartilhamentos.push(compartilhamento);
+  }
+
+  registrarAuditoria(estado, itemId, atual.id, "COMPARTILHOU");
+  await salvarEstado(estado);
+
+  const usuariosById = new Map(estado.usuarios.map((u) => [u.id, u]));
+  return montarCompartilhamento(compartilhamento, usuariosById);
+}
+
+export async function revogarCompartilhamento(
+  itemId: string,
+  compartilhamentoId: string,
+): Promise<void> {
+  const { estado, atual } = await contexto();
+  const item = estado.itensAcesso.find((i) => i.id === itemId);
+  if (!item) throw itemNaoEncontrado();
+  garantirPodeGerenciar(item, atual);
+
+  const indice = estado.compartilhamentos.findIndex(
+    (c) => c.id === compartilhamentoId && c.itemId === itemId,
+  );
+  if (indice < 0) {
+    throw new ApiError(
+      404,
+      "COMPARTILHAMENTO_NAO_ENCONTRADO",
+      "Compartilhamento não encontrado.",
+    );
+  }
+
+  estado.compartilhamentos.splice(indice, 1);
+  registrarAuditoria(estado, itemId, atual.id, "REVOGOU");
+  await salvarEstado(estado);
+}
+
+/**
+ * Sem `itemId`, só admin enxerga (é o feed completo do cofre). Com `itemId`,
+ * o dono também vê — é o "quem acessou o meu item".
+ */
+export async function listAuditoria(
+  filtros: FiltrosAuditoria = {},
+): Promise<PaginaAuditoria> {
+  const { estado, atual } = await contexto();
+
+  if (!atual.isAdmin) {
+    if (!filtros.itemId) {
+      throw new ApiError(
+        403,
+        "SEM_PERMISSAO",
+        "Apenas administradores podem ver a auditoria completa.",
+      );
+    }
+    const item = estado.itensAcesso.find((i) => i.id === filtros.itemId);
+    if (!item) throw itemNaoEncontrado();
+    garantirPodeGerenciar(item, atual);
+  }
+
+  const usuariosById = new Map(estado.usuarios.map((u) => [u.id, u]));
+  const itensById = new Map(estado.itensAcesso.map((i) => [i.id, i]));
+  const filtradas = estado.auditorias
+    .filter((a) => !filtros.itemId || a.itemId === filtros.itemId)
+    .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+
+  const pagina = filtros.pagina ?? 1;
+  const porPagina = filtros.porPagina ?? 30;
+  const inicio = (pagina - 1) * porPagina;
+
+  return {
+    itens: filtradas.slice(inicio, inicio + porPagina).map((a) => ({
+      id: a.id,
+      itemId: a.itemId,
+      itemTitulo: itensById.get(a.itemId)?.titulo ?? "—",
+      usuarioId: a.usuarioId,
+      usuarioNome: usuariosById.get(a.usuarioId)?.nome ?? "—",
+      acao: a.acao,
+      criadoEm: a.criadoEm,
+    })),
+    total: filtradas.length,
+    pagina,
+    porPagina,
+  };
 }

@@ -1,4 +1,4 @@
-import type { Priority, Role, Status } from "@/lib/types";
+import type { Cargo, Priority, Status, TipoAcesso } from "@/lib/types";
 
 /**
  * Cópia dos dados do seed (`api/prisma/seed-data.ts`), incluindo os ids fixos.
@@ -11,28 +11,32 @@ export const USUARIOS_DEMO: {
   nome: string;
   email: string;
   senha: string;
-  role: Role;
+  cargo: Cargo;
+  isAdmin: boolean;
 }[] = [
   {
     id: "user_admin",
     nome: "Ana Paula (Admin)",
     email: "admin@taskflow.local",
     senha: "admin123",
-    role: "ADMIN",
+    cargo: "FULLSTACK",
+    isAdmin: true,
   },
   {
     id: "user_dev1",
     nome: "Caio Ribeiro",
     email: "dev1@taskflow.local",
     senha: "dev123",
-    role: "DEVELOPER",
+    cargo: "FRONTEND",
+    isAdmin: false,
   },
   {
     id: "user_dev2",
     nome: "Marina Souza",
     email: "dev2@taskflow.local",
     senha: "dev123",
-    role: "DEVELOPER",
+    cargo: "BACKEND",
+    isAdmin: false,
   },
 ];
 
@@ -85,6 +89,14 @@ export const TASKS_DEMO: {
   /** Tempo já cronometrado, para a demonstração não abrir com tudo zerado. */
   segundosEmAndamento: number;
   segundosEmRevisao: number;
+  /**
+   * Há quantos dias entrou em "Concluído". Obrigatório em toda task CONCLUIDO:
+   * sem ele `concluidoEm` fica `null` e a task não conta como concluída em
+   * lugar nenhum. Abaixo de 7 fica no quadro; acima, iria para o histórico —
+   * mas o histórico da demonstração vem de `TASKS_HISTORICO_DEMO`, que não
+   * gasta espaço no cookie.
+   */
+  concluidoHaDias?: number;
 }[] = [
   {
     id: "task_01",
@@ -146,6 +158,8 @@ export const TASKS_DEMO: {
     estimativaMinutos: 120,
     segundosEmAndamento: 6300,
     segundosEmRevisao: 1800,
+    // Bem dentro dos 7 dias: fica na coluna "Concluído".
+    concluidoHaDias: 3,
   },
   {
     id: "task_05",
@@ -208,5 +222,152 @@ export const TASKS_DEMO: {
     estimativaMinutos: 120,
     segundosEmAndamento: 4500,
     segundosEmRevisao: 900,
+  },
+  {
+    id: "task_09",
+    titulo: "Trocar banner da home de campanha",
+    descricao:
+      "Peça nova do time de design, com o contador de meta atualizado.",
+    categoriaId: "cat_paginas",
+    projeto: "SOS Human Help",
+    prioridade: "MEDIA",
+    status: "CONCLUIDO",
+    prazoEmDias: -7,
+    criadoHaDias: 11,
+    responsavelId: "user_dev1",
+    estimativaMinutos: 120,
+    segundosEmAndamento: 5400,
+    segundosEmRevisao: 1800,
+    /** Último dia no quadro: é ela que mostra o aviso de "sai em 1 dia". */
+    concluidoHaDias: 6,
+  },
+];
+
+/**
+ * O histórico da demonstração: tasks concluídas de 8 a ~55 dias atrás, todas
+ * já arquivadas.
+ *
+ * Ficam fora do estado mutável de propósito. O estado da demonstração é um
+ * cookie com um teto de bytes, e `salvarEstado` desiste em silêncio se ele
+ * estourar — semear 28 tasks antigas lá dentro comeria o orçamento que as
+ * edições de quem está testando precisam. Como task arquivada é imutável por
+ * definição, ela nunca precisa ser gravada: basta ser lida daqui.
+ *
+ * Derivadas do índice, sem `Math.random`, para a demonstração abrir igual em
+ * toda máquina.
+ */
+const TITULOS_HISTORICO = [
+  "Corrigir cálculo de troco na doação em espécie",
+  "Migrar formulário de voluntariado para o novo layout",
+  "Adicionar filtro por cidade na busca de abrigos",
+  "Refatorar componente de upload de comprovantes",
+  "Integrar webhook de estorno do gateway",
+  "Ajustar contraste dos botões para acessibilidade",
+  "Criar página de transparência financeira",
+  "Corrigir fuso horário nos relatórios de arrecadação",
+  "Implementar exportação de doadores em CSV",
+  "Revisar textos da campanha de Natal",
+  "Otimizar consulta lenta da listagem de campanhas",
+  "Adicionar retry no envio de e-mail de recibo",
+  "Corrigir quebra de layout no Safari 16",
+  "Automatizar backup diário do banco",
+  "Criar fluxo de recuperação de senha",
+  "Padronizar máscaras de CPF e telefone",
+  "Adicionar rastreio de conversão no checkout",
+  "Corrigir duplicidade de doação em clique duplo",
+  "Migrar imagens do blog para o CDN",
+  "Criar seed de dados para o ambiente de homologação",
+  "Ajustar cache da página de campanhas ativas",
+  "Corrigir ordenação da lista de apadrinhamentos",
+  "Implementar limite de tentativas no login",
+  "Revisar SEO das páginas de doação",
+  "Adicionar healthcheck no deploy automatizado",
+  "Corrigir envio de push em Android 13",
+  "Criar relatório de doações recorrentes canceladas",
+  "Documentar o contrato da API de parceiros",
+];
+
+const PROJETOS_HISTORICO = [
+  "SOS Human Help",
+  "SOS Animal Help",
+  "LUSA interno",
+];
+const DEVS_HISTORICO = ["user_dev1", "user_dev2"];
+const PRIORIDADES_HISTORICO: Priority[] = [
+  "URGENTE",
+  "ALTA",
+  "MEDIA",
+  "BAIXA",
+];
+
+export const TASKS_HISTORICO_DEMO = TITULOS_HISTORICO.map((titulo, i) => {
+  const concluidoHaDias = 8 + Math.floor((i * 48) / TITULOS_HISTORICO.length);
+  const duracaoDias = 2 + (i % 5);
+  const estimativaMinutos = [60, 90, 120, 180, 240, 300, 480][i % 7];
+  // O realizado orbita a estimativa — uns abaixo, outros bem acima — para a
+  // métrica de aderência ter o que mostrar.
+  const trabalhado = Math.round(
+    estimativaMinutos * 60 * [0.6, 0.85, 1, 1.15, 1.4, 1.9][i % 6],
+  );
+  const emAndamento = Math.round(trabalhado * 0.8);
+
+  return {
+    id: `task_hist_${String(i + 1).padStart(2, "0")}`,
+    titulo,
+    descricao: "",
+    categoriaId: CATEGORIAS_DEMO[i % CATEGORIAS_DEMO.length].id,
+    projeto: PROJETOS_HISTORICO[i % PROJETOS_HISTORICO.length],
+    prioridade: PRIORIDADES_HISTORICO[i % PRIORIDADES_HISTORICO.length],
+    status: "CONCLUIDO" as Status,
+    // Umas entregues no prazo, outras depois dele.
+    prazoEmDias: -(concluidoHaDias + (i % 3) - 1),
+    criadoHaDias: concluidoHaDias + duracaoDias + 1,
+    responsavelId: DEVS_HISTORICO[i % DEVS_HISTORICO.length],
+    estimativaMinutos,
+    segundosEmAndamento: emAndamento,
+    segundosEmRevisao: trabalhado - emAndamento,
+    concluidoHaDias,
+  };
+});
+
+/** Um punhado de exemplos pro cofre não abrir vazio na demonstração. */
+export const ITENS_ACESSO_DEMO: {
+  id: string;
+  titulo: string;
+  tipo: TipoAcesso;
+  projeto: string | null;
+  login: string | null;
+  url: string | null;
+  notas: string | null;
+  segredo: string;
+  expiraEm: string | null;
+  arquivado: boolean;
+  donoId: string;
+}[] = [
+  {
+    id: "item_ssh_producao",
+    titulo: "SSH — servidor de produção",
+    tipo: "INFRA",
+    projeto: "LUSA interno",
+    login: "deploy",
+    url: "ssh://203.0.113.10",
+    notas: "Chave em ~/.ssh/lusa_producao. Pedir a chave pública pro admin antes de usar.",
+    segredo: "senha-do-usuario-deploy-aqui",
+    expiraEm: null,
+    arquivado: false,
+    donoId: "user_admin",
+  },
+  {
+    id: "item_stripe",
+    titulo: "Stripe — chave secreta (produção)",
+    tipo: "SERVICO",
+    projeto: "SOS Human Help",
+    login: null,
+    url: "https://dashboard.stripe.com",
+    notas: "Rotacionar a cada 90 dias, junto com a chave pública no .env.",
+    segredo: "sk_live_exemplo_nao_e_uma_chave_real",
+    expiraEm: null,
+    arquivado: false,
+    donoId: "user_dev1",
   },
 ];

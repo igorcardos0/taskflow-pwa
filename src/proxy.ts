@@ -3,10 +3,19 @@ import type { NextRequest } from "next/server";
 import { decrypt, SESSION_COOKIE_NAME } from "@/lib/session";
 
 const PUBLIC_ROUTES = ["/login"];
-const ADMIN_ONLY_ROUTES = ["/team", "/categorias"];
+// Sem sessão exigida, mas também sem o redirect de "já logado" do /login: é
+// ele quem apaga o cookie (algo que só um Route Handler pode fazer, não o
+// proxy nem a renderização de uma page) antes de mandar para /login — jogar
+// quem tem sessão de volta para /dashboard cortaria essa limpeza no meio.
+const SEMPRE_LIVRES = ["/logout"];
+const ADMIN_ONLY_ROUTES = ["/team", "/categorias", "/cofre/auditoria"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (SEMPRE_LIVRES.some((route) => pathname.startsWith(route))) {
+    return NextResponse.next();
+  }
 
   const isPublicRoute = PUBLIC_ROUTES.some((route) => pathname.startsWith(route));
   const session = await decrypt(request.cookies.get(SESSION_COOKIE_NAME)?.value);
@@ -22,7 +31,7 @@ export async function proxy(request: NextRequest) {
 
   if (
     session?.userId &&
-    session.role !== "ADMIN" &&
+    !session.isAdmin &&
     ADMIN_ONLY_ROUTES.some((route) => pathname.startsWith(route))
   ) {
     const dashboardUrl = new URL("/dashboard", request.url);

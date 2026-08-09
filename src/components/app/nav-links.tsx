@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  ArchiveIcon,
   LayoutDashboardIcon,
   ListTodoIcon,
+  LockKeyholeIcon,
   SettingsIcon,
   TagsIcon,
   UsersIcon,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Role } from "@/lib/types";
 
 interface NavItem {
   href: string;
@@ -23,6 +24,12 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
   { href: "/tasks", label: "Tasks", icon: ListTodoIcon },
+  // Sem `adminOnly`: o developer vê o próprio histórico, como já vê as
+  // próprias tasks. O recorte por papel é do servidor.
+  { href: "/historico", label: "Histórico", icon: ArchiveIcon },
+  // Também sem `adminOnly`: qualquer um cadastra os próprios acessos e só
+  // enxerga o que é dono ou o que foi compartilhado com ele.
+  { href: "/cofre", label: "Cofre", icon: LockKeyholeIcon },
   {
     href: "/categorias",
     label: "Categorias",
@@ -34,12 +41,12 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function NavLinks({
-  role,
+  isAdmin,
   collapsed = false,
   className,
   onNavigate,
 }: {
-  role: Role;
+  isAdmin: boolean;
   collapsed?: boolean;
   className?: string;
   onNavigate?: () => void;
@@ -48,7 +55,7 @@ export function NavLinks({
 
   return (
     <nav className={cn("flex flex-col gap-1", className)}>
-      {NAV_ITEMS.filter((item) => !item.adminOnly || role === "ADMIN").map(
+      {NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin).map(
         (item) => {
           const active =
             pathname === item.href || pathname.startsWith(`${item.href}/`);

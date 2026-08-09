@@ -1,11 +1,15 @@
 import "server-only";
 import { apiFetch } from "@/lib/api/client";
 import type {
+  Cargo,
   Categoria,
+  CompartilhamentoAcesso,
+  ItemAcesso,
+  PaginaAuditoria,
   Priority,
-  Role,
   Status,
   Task,
+  TipoAcesso,
   User,
 } from "@/lib/types";
 
@@ -41,6 +45,19 @@ export function me() {
   return apiFetch<User>("/auth/me");
 }
 
+export interface RespostaConfirmacaoSenha {
+  vaultToken: string;
+  expiraEm: string;
+}
+
+/** Step-up pra revelar um segredo do cofre — não troca a sessão principal. */
+export function confirmarSenhaVault(senha: string) {
+  return apiFetch<RespostaConfirmacaoSenha>("/auth/confirmar-senha", {
+    method: "POST",
+    body: { senha },
+  });
+}
+
 // ── Usuários ─────────────────────────────────────────────────────────────
 
 export function listUsers() {
@@ -56,14 +73,21 @@ export function createUser(input: {
   nome: string;
   email: string;
   senha: string;
-  role: Role;
+  cargo: Cargo;
+  isAdmin: boolean;
 }) {
   return apiFetch<User>("/usuarios", { method: "POST", body: input });
 }
 
 export function updateUser(
   id: string,
-  input: { nome?: string; email?: string; role?: Role; senha?: string },
+  input: {
+    nome?: string;
+    email?: string;
+    cargo?: Cargo;
+    isAdmin?: boolean;
+    senha?: string;
+  },
 ) {
   return apiFetch<User>(`/usuarios/${id}`, { method: "PATCH", body: input });
 }
@@ -121,8 +145,57 @@ export function updateCategoria(
 
 // ── Tasks ────────────────────────────────────────────────────────────────
 
-export function listTasks() {
-  return apiFetch<Task[]>("/tasks");
+/**
+ * O quadro é uma janela móvel de 7 dias na coluna "Concluído": o que passou
+ * disso sai daqui e vai para `listHistorico`.
+ *
+ * `incluirArquivadas` é o escape hatch para quem precisa do total de verdade —
+ * o dashboard, cujo card "Concluído" viraria essa janela sem ninguém pedir.
+ */
+export function listTasks(opcoes?: { incluirArquivadas?: boolean }) {
+  return apiFetch<Task[]>("/tasks", {
+    query: { incluirArquivadas: opcoes?.incluirArquivadas ? "true" : undefined },
+  });
+}
+
+export interface FiltrosHistorico {
+  busca?: string;
+  prioridade?: Priority;
+  categoriaId?: string;
+  projeto?: string;
+  responsavelId?: string;
+  /** Recorte por data de conclusão, em ISO. */
+  de?: string;
+  ate?: string;
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface PaginaHistorico {
+  itens: Task[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+}
+
+/**
+ * As tasks que já saíram do quadro. Somente leitura — o servidor recusa
+ * qualquer escrita nelas com 409 `TASK_ARQUIVADA`.
+ */
+export function listHistorico(filtros: FiltrosHistorico = {}) {
+  return apiFetch<PaginaHistorico>("/tasks/historico", {
+    query: {
+      busca: filtros.busca,
+      prioridade: filtros.prioridade,
+      categoriaId: filtros.categoriaId,
+      projeto: filtros.projeto,
+      responsavelId: filtros.responsavelId,
+      de: filtros.de,
+      ate: filtros.ate,
+      pagina: filtros.pagina?.toString(),
+      porPagina: filtros.porPagina?.toString(),
+    },
+  });
 }
 
 export function findTaskById(id: string) {
@@ -232,5 +305,99 @@ export function enviarPushTeste(mensagem?: string) {
   return apiFetch<{ enviadas: number; falhas: number }>("/push/teste", {
     method: "POST",
     body: { mensagem },
+  });
+}
+
+// ── Cofre de acessos ─────────────────────────────────────────────────────
+
+export function listAcessos(opcoes?: { arquivados?: boolean }) {
+  return apiFetch<ItemAcesso[]>("/acessos", {
+    query: { arquivados: opcoes?.arquivados ? "true" : undefined },
+  });
+}
+
+export function getAcesso(id: string) {
+  return apiFetch<ItemAcesso>(`/acessos/${id}`);
+}
+
+export interface DadosItemAcesso {
+  titulo: string;
+  tipo: TipoAcesso;
+  projeto: string | null;
+  login: string | null;
+  url: string | null;
+  notas: string | null;
+  /** Ausente em `updateAcesso` mantém o segredo atual. */
+  segredo?: string;
+  expiraEm: string | null;
+}
+
+export function createAcesso(input: DadosItemAcesso & { segredo: string }) {
+  return apiFetch<ItemAcesso>("/acessos", { method: "POST", body: input });
+}
+
+export function updateAcesso(id: string, input: Partial<DadosItemAcesso>) {
+  return apiFetch<ItemAcesso>(`/acessos/${id}`, {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+export function arquivarAcesso(id: string) {
+  return apiFetch<void>(`/acessos/${id}/arquivar`, { method: "PATCH" });
+}
+
+/** Exige `vaultToken` — sem ele a API responde `CONFIRMACAO_NECESSARIA`. */
+export function revelarSegredo(
+  id: string,
+  finalidade: "visualizar" | "copiar",
+  vaultToken: string,
+) {
+  return apiFetch<{ segredo: string }>(`/acessos/${id}/segredo`, {
+    query: { finalidade },
+    vaultToken,
+  });
+}
+
+export function listCompartilhamentos(itemId: string) {
+  return apiFetch<CompartilhamentoAcesso[]>(
+    `/acessos/${itemId}/compartilhamentos`,
+  );
+}
+
+export function compartilharAcesso(
+  itemId: string,
+  input: { usuarioId: string; expiraEm: string | null },
+) {
+  return apiFetch<CompartilhamentoAcesso>(
+    `/acessos/${itemId}/compartilhamentos`,
+    { method: "POST", body: input },
+  );
+}
+
+export function revogarCompartilhamento(
+  itemId: string,
+  compartilhamentoId: string,
+) {
+  return apiFetch<void>(
+    `/acessos/${itemId}/compartilhamentos/${compartilhamentoId}`,
+    { method: "DELETE" },
+  );
+}
+
+export interface FiltrosAuditoria {
+  itemId?: string;
+  pagina?: number;
+  porPagina?: number;
+}
+
+/** Sem `itemId`, só admin enxerga — é o feed completo do cofre. */
+export function listAuditoria(filtros: FiltrosAuditoria = {}) {
+  return apiFetch<PaginaAuditoria>("/acessos/auditoria", {
+    query: {
+      itemId: filtros.itemId,
+      pagina: filtros.pagina?.toString(),
+      porPagina: filtros.porPagina?.toString(),
+    },
   });
 }

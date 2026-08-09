@@ -1,9 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import type { Categoria, Task, User } from "@/lib/types";
+import type { AcaoAcesso, Categoria, Task, TipoAcesso, User } from "@/lib/types";
 import {
   CATEGORIAS_DEMO,
+  ITENS_ACESSO_DEMO,
   TASKS_DEMO,
   USUARIOS_DEMO,
 } from "@/lib/api/demo-dados";
@@ -24,14 +25,73 @@ export interface UsuarioDemo extends User {
   senha: string;
 }
 
+/**
+ * A task como ela é guardada: sem o `arquivada`.
+ *
+ * Ele é derivado de `concluidoEm` contra o relógio de agora, então gravá-lo
+ * seria guardar uma resposta que envelhece dentro do cookie — a task viraria
+ * histórico só depois de alguém editá-la. O `demo.ts` calcula na leitura, como
+ * a API faz.
+ */
+export type TaskArmazenada = Omit<Task, "arquivada">;
+
+/**
+ * O item do cofre como é guardado: `segredo` em texto puro — sem backend de
+ * verdade, não há o que cifrar, e o resto do sandbox já guarda a senha dos
+ * usuários assim (`UsuarioDemo.senha`). `podeGerenciar`/`expirado` são
+ * calculados na leitura, como o `arquivada` da task.
+ */
+export interface ItemAcessoDemo {
+  id: string;
+  titulo: string;
+  tipo: TipoAcesso;
+  projeto: string | null;
+  login: string | null;
+  url: string | null;
+  notas: string | null;
+  segredo: string;
+  expiraEm: string | null;
+  arquivado: boolean;
+  donoId: string;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export interface CompartilhamentoDemo {
+  id: string;
+  itemId: string;
+  usuarioId: string;
+  concedidoPorId: string;
+  expiraEm: string | null;
+  criadoEm: string;
+}
+
+export interface AuditoriaDemo {
+  id: string;
+  itemId: string;
+  usuarioId: string;
+  acao: AcaoAcesso;
+  criadoEm: string;
+}
+
 export interface EstadoDemo {
   usuarios: UsuarioDemo[];
   categorias: Categoria[];
-  tasks: Task[];
+  tasks: TaskArmazenada[];
   inscricoesPush: string[];
+  itensAcesso: ItemAcessoDemo[];
+  compartilhamentos: CompartilhamentoDemo[];
+  auditorias: AuditoriaDemo[];
 }
 
 const COOKIE_ESTADO = "taskflow_demo";
+
+/**
+ * Teto da auditoria dentro do cookie: cada revelação de segredo grava uma
+ * linha, e sem limite uma sessão de testes mais longa estouraria o orçamento
+ * de bytes. Mantém só as mais recentes — a mais antiga sai primeiro.
+ */
+export const LIMITE_AUDITORIA = 40;
 
 /**
  * Cookie comprimido tem que caber nos 4 KB que o navegador aceita. O estado
@@ -59,21 +119,28 @@ export function estadoInicial(): EstadoDemo {
       ativo: true,
       criadoEm: agora,
     })),
-    tasks: TASKS_DEMO.map(({ prazoEmDias, criadoHaDias, ...resto }) => ({
-      ...resto,
-      prazo: emDias(prazoEmDias),
-      criadoEm: emDias(-criadoHaDias),
-      atualizadoEm: emDias(-criadoHaDias),
-      criadoPorId: "user_admin",
-      // O que já saiu de "A fazer" começou no dia seguinte ao da criação, e o
-      // que está concluído foi entregue na véspera: assim os tempos de espera
-      // e de entrega abrem com valores plausíveis em vez de zero.
-      iniciadoEm:
-        resto.status === "A_FAZER" ? null : emDias(-criadoHaDias + 1),
-      concluidoEm: resto.status === "CONCLUIDO" ? emDias(-1) : null,
-      cronometro: null,
-    })),
+    tasks: TASKS_DEMO.map(
+      ({ prazoEmDias, criadoHaDias, concluidoHaDias, ...resto }) => ({
+        ...resto,
+        prazo: emDias(prazoEmDias),
+        criadoEm: emDias(-criadoHaDias),
+        atualizadoEm: emDias(-criadoHaDias),
+        criadoPorId: "user_admin",
+        // O que já saiu de "A fazer" começou no dia seguinte ao da criação:
+        // assim o tempo de espera abre com um valor plausível em vez de zero.
+        iniciadoEm:
+          resto.status === "A_FAZER" ? null : emDias(-criadoHaDias + 1),
+        // Cada concluída traz a própria data — antes era "ontem" para todas, o
+        // que deixava a janela dos 7 dias impossível de ver funcionando.
+        concluidoEm:
+          concluidoHaDias === undefined ? null : emDias(-concluidoHaDias),
+        cronometro: null,
+      }),
+    ),
     inscricoesPush: [],
+    itensAcesso: ITENS_ACESSO_DEMO.map((item) => ({ ...item, criadoEm: agora, atualizadoEm: agora })),
+    compartilhamentos: [],
+    auditorias: [],
   };
 }
 
