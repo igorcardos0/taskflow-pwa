@@ -11,7 +11,6 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { UserAvatar } from "@/components/user-avatar";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { MetricasCards } from "@/components/dashboard/metricas-cards";
 import { GraficoVelocidade } from "@/components/dashboard/grafico-velocidade";
 import { STATUS_LABEL } from "@/components/status-badge";
 import { countByStatus, isOverdue, DIAS_ATE_ARQUIVAR } from "@/lib/task-utils";
@@ -77,8 +76,6 @@ export function AdminDashboard({
           tone={overdueCount > 0 ? "danger" : "default"}
         />
       </div>
-
-      <MetricasCards tasks={tasks} comHistorico={comHistorico} />
 
       <GraficoVelocidade semanas={entregasPorSemana(comHistorico)} />
 

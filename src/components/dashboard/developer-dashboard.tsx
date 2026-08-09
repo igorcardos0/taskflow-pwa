@@ -8,7 +8,6 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PriorityBadge } from "@/components/priority-badge";
 import { StatCard } from "@/components/dashboard/stat-card";
-import { MetricasCards } from "@/components/dashboard/metricas-cards";
 import { GraficoVelocidade } from "@/components/dashboard/grafico-velocidade";
 import {
   TaskDetailProvider,
@@ -67,10 +66,6 @@ export function DeveloperDashboard({
             icon={CalendarDaysIcon}
           />
         </div>
-
-        {/* As mesmas métricas do admin, já escopadas nas próprias tasks: o
-            recorte por papel é feito pela API, não aqui. */}
-        <MetricasCards tasks={tasks} comHistorico={comHistorico} />
 
         <GraficoVelocidade semanas={entregasPorSemana(comHistorico)} />
 
