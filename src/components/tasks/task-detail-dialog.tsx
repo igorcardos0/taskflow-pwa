@@ -62,10 +62,15 @@ export function TaskDetailDialog({
   const usersById = new Map(users.map((u) => [u.id, u]));
   const responsavel = usersById.get(task.responsavelId);
   const criadoPor = usersById.get(task.criadoPorId);
-  const developers = users.filter((u) => u.role === "DEVELOPER");
+  const developers = users;
 
-  const isAdmin = currentUser.role === "ADMIN";
-  const canEditStatus = isAdmin || task.responsavelId === currentUser.id;
+  // Task no histórico não se altera — o servidor recusa com 409, e aqui os
+  // controles somem para o botão não prometer o que não vai acontecer.
+  const podeEscrever = !task.arquivada;
+  const podeAdministrar = currentUser.isAdmin && podeEscrever;
+  const canEditStatus =
+    podeEscrever &&
+    (currentUser.isAdmin || task.responsavelId === currentUser.id);
 
   function handleStatusChange(status: string | null) {
     if (!status || !task) return;
@@ -104,6 +109,12 @@ export function TaskDetailDialog({
             <StatusBadge status={task.status} />
             {categoria && <CategoriaBadge nome={categoria.nome} />}
           </div>
+
+          {task.arquivada && (
+            <p className="rounded-md border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+              Essa task está no histórico e não pode mais ser alterada.
+            </p>
+          )}
 
           {task.descricao && (
             <p className="text-sm leading-relaxed text-foreground/90">
@@ -174,7 +185,7 @@ export function TaskDetailDialog({
           )}
         </div>
 
-        {isAdmin && (
+        {podeAdministrar && (
           <DialogFooter className="sm:justify-end">
             <Button variant="outline" onClick={() => setEditOpen(true)}>
               Editar

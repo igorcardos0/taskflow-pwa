@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import { TrendingDownIcon, TrendingUpIcon, type LucideIcon } from "lucide-react";
 import {
   Card,
   CardAction,
@@ -14,13 +14,29 @@ export function StatCard({
   hint,
   icon: Icon,
   tone = "default",
+  trend,
 }: {
   label: string;
-  value: number;
+  /**
+   * Aceita string além de número porque as métricas de tempo e de percentual
+   * chegam já formatadas ("2h 30min", "83%") — formatar aqui dentro exigiria
+   * que o card soubesse a unidade de cada uma.
+   */
+  value: number | string;
   hint?: string;
   icon?: LucideIcon;
-  tone?: "default" | "warning" | "danger";
+  tone?: "default" | "success" | "warning" | "danger";
+  /**
+   * Variação contra o período anterior. `0` conta como estável e ganha o
+   * tratamento neutro — só o sinal, sem seta, para não sugerir movimento onde
+   * não houve.
+   */
+  trend?: { delta: number; label: string };
 }) {
+  const subindo = trend !== undefined && trend.delta > 0;
+  const descendo = trend !== undefined && trend.delta < 0;
+  const SetaTendencia = subindo ? TrendingUpIcon : TrendingDownIcon;
+
   return (
     <Card className="gap-3 transition-colors hover:ring-brand/40">
       <CardHeader>
@@ -37,12 +53,29 @@ export function StatCard({
         <p
           className={cn(
             "font-heading text-3xl font-bold tracking-tight tabular-nums",
+            tone === "success" && "text-emerald-600 dark:text-emerald-400",
             tone === "warning" && "text-orange-600 dark:text-orange-400",
             tone === "danger" && "text-red-600 dark:text-red-400"
           )}
         >
           {value}
         </p>
+        {trend && (
+          <p
+            className={cn(
+              "mt-1.5 flex items-center gap-1 text-xs font-medium",
+              subindo && "text-emerald-600 dark:text-emerald-400",
+              descendo && "text-red-600 dark:text-red-400",
+              !subindo && !descendo && "text-muted-foreground"
+            )}
+          >
+            {(subindo || descendo) && (
+              <SetaTendencia className="size-3.5 shrink-0" />
+            )}
+            {trend.delta > 0 && "+"}
+            {trend.delta} {trend.label}
+          </p>
+        )}
         {hint && (
           <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>
         )}

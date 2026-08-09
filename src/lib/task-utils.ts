@@ -37,6 +37,13 @@ const HORA = 60 * MINUTO;
 const DIA = 24 * HORA;
 
 /**
+ * Quanto tempo uma task concluída fica no quadro antes de virar histórico.
+ * Espelha `DIAS_ATE_ARQUIVAR` de `api/src/tasks/tasks.mapper.ts` — a decisão
+ * mora lá; aqui o valor só formata o aviso de "sai em X dias".
+ */
+export const DIAS_ATE_ARQUIVAR = 7;
+
+/**
  * Duração legível. A precisão cai conforme a grandeza cresce: segundos só
  * importam no cronômetro correndo, dias não precisam de minutos.
  */
@@ -132,12 +139,40 @@ export function segundosConcluida(task: Task, agora = Date.now()) {
 }
 
 /**
+ * Quantos dias a task concluída ainda passa no quadro antes de ir para o
+ * histórico. `null` se não está concluída ou se já foi.
+ *
+ * Serve só para o aviso no card: quem decide de fato se a task está arquivada é
+ * o campo `arquivada`, que vem do servidor. Aqui uma diferença de relógio custa
+ * um "1 dia" exibido no lugar de "2", e nada mais.
+ */
+export function diasRestantesNoQuadro(task: Task, agora = Date.now()) {
+  const concluida = segundosConcluida(task, agora);
+  if (concluida === null || task.arquivada) return null;
+  return Math.max(1, Math.ceil(DIAS_ATE_ARQUIVAR - concluida / DIA));
+}
+
+/**
+ * Tempo de relógio da task: de quando nasceu até quando foi concluída. Inclui
+ * o que ficou parada na fila — é o par do `segundosTrabalhados`, que só conta
+ * o que passou no cronômetro.
+ */
+export function segundosAteConcluir(task: Task) {
+  if (!task.concluidoEm) return null;
+  return Math.max(
+    0,
+    (new Date(task.concluidoEm).getTime() - new Date(task.criadoEm).getTime()) /
+      1000,
+  );
+}
+
+/**
  * Quem pode apertar o play: quem executa a task (o responsável) e o admin, que
  * também põe a mão na massa. O servidor repete a regra.
  */
 export function podeCronometrar(task: Task, usuario: User) {
   if (!ehCronometravel(task.status)) return false;
-  return usuario.role === "ADMIN" || task.responsavelId === usuario.id;
+  return usuario.isAdmin || task.responsavelId === usuario.id;
 }
 
 export function countByStatus(tasks: Task[]): Record<Status, number> {

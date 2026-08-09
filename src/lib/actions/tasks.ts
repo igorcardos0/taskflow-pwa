@@ -76,6 +76,9 @@ function totalDaEstimativa(dados: {
 function revalidarTasks() {
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
+  // Concluir uma task não a manda para o histórico na hora, mas mexe na conta
+  // de quem já está lá — e a lista precisa refletir isso.
+  revalidatePath("/historico");
   // O card do cronômetro vive no layout e aparece em toda página: sem
   // revalidar o layout, pausar a partir de /settings não sumiria com ele.
   revalidatePath("/", "layout");

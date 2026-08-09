@@ -22,7 +22,10 @@ import type { Categoria, Status, Task, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 function canDrag(task: Task, currentUser: User) {
-  return currentUser.role === "ADMIN" || task.responsavelId === currentUser.id;
+  // Arrastar é mudar de status, e o servidor recusa isso numa task do
+  // histórico — sem esta guarda o card se moveria e voltaria sozinho.
+  if (task.arquivada) return false;
+  return currentUser.isAdmin || task.responsavelId === currentUser.id;
 }
 
 function DraggableCard({

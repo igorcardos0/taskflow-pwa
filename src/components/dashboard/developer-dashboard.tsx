@@ -8,11 +8,14 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PriorityBadge } from "@/components/priority-badge";
 import { StatCard } from "@/components/dashboard/stat-card";
+import { MetricasCards } from "@/components/dashboard/metricas-cards";
+import { GraficoVelocidade } from "@/components/dashboard/grafico-velocidade";
 import {
   TaskDetailProvider,
   TaskDetailTrigger,
 } from "@/components/tasks/task-detail-provider";
 import { isDueThisWeek, isDueToday, isOverdue } from "@/lib/task-utils";
+import { entregasPorSemana } from "@/lib/metricas";
 import type { Categoria, Task, User } from "@/lib/types";
 
 function formatPrazo(prazo: string | null) {
@@ -22,11 +25,15 @@ function formatPrazo(prazo: string | null) {
 
 export function DeveloperDashboard({
   tasks,
+  comHistorico,
   users,
   categorias,
   currentUser,
 }: {
+  /** As tasks no quadro — as contagens de prazo saem daqui. */
   tasks: Task[];
+  /** Com o arquivo recente: é o que as métricas de ritmo precisam. */
+  comHistorico: Task[];
   users: User[];
   categorias: Categoria[];
   currentUser: User;
@@ -60,6 +67,12 @@ export function DeveloperDashboard({
             icon={CalendarDaysIcon}
           />
         </div>
+
+        {/* As mesmas métricas do admin, já escopadas nas próprias tasks: o
+            recorte por papel é feito pela API, não aqui. */}
+        <MetricasCards tasks={tasks} comHistorico={comHistorico} />
+
+        <GraficoVelocidade semanas={entregasPorSemana(comHistorico)} />
 
         <Card>
           <CardHeader>

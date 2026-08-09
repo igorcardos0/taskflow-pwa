@@ -71,7 +71,7 @@ export function TasksBoard({
     });
   }, [tasks, filters]);
 
-  const visibleUsers = users.filter((u) => u.role === "DEVELOPER");
+  const visibleUsers = users;
 
   return (
     <TaskDetailProvider
@@ -86,13 +86,13 @@ export function TasksBoard({
             <TabsList>
               <TabsTrigger value="kanban">Kanban</TabsTrigger>
               <TabsTrigger value="lista">Lista</TabsTrigger>
-              {currentUser.role === "ADMIN" && (
+              {currentUser.isAdmin && (
                 <TabsTrigger value="developer">Por desenvolvedor</TabsTrigger>
               )}
             </TabsList>
           </Tabs>
 
-          {currentUser.role === "ADMIN" && (
+          {currentUser.isAdmin && (
             <TaskWizardDialog
               users={visibleUsers}
               categorias={categorias}
@@ -112,7 +112,7 @@ export function TasksBoard({
           users={visibleUsers}
           projetos={projetos}
           categorias={categorias}
-          showResponsavel={currentUser.role === "ADMIN"}
+          showResponsavel={currentUser.isAdmin}
         />
 
         {view === "kanban" && (

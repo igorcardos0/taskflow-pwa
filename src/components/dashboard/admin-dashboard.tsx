@@ -11,8 +11,11 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { UserAvatar } from "@/components/user-avatar";
 import { StatCard } from "@/components/dashboard/stat-card";
+import { MetricasCards } from "@/components/dashboard/metricas-cards";
+import { GraficoVelocidade } from "@/components/dashboard/grafico-velocidade";
 import { STATUS_LABEL } from "@/components/status-badge";
-import { countByStatus, isOverdue } from "@/lib/task-utils";
+import { countByStatus, isOverdue, DIAS_ATE_ARQUIVAR } from "@/lib/task-utils";
+import { entregasPorSemana } from "@/lib/metricas";
 import type { Status, Task, User } from "@/lib/types";
 
 const STATUS_ICON: Record<Status, LucideIcon> = {
@@ -24,15 +27,19 @@ const STATUS_ICON: Record<Status, LucideIcon> = {
 
 export function AdminDashboard({
   tasks,
+  comHistorico,
   users,
 }: {
+  /** O quadro: as contagens de estoque saem daqui. */
   tasks: Task[];
+  /** O quadro mais o arquivo recente: é o que as métricas de ritmo precisam. */
+  comHistorico: Task[];
   users: User[];
 }) {
   const statusCounts = countByStatus(tasks);
   const overdueCount = tasks.filter((t) => isOverdue(t)).length;
 
-  const developers = users.filter((u) => u.role === "DEVELOPER" && u.ativo);
+  const developers = users.filter((u) => u.ativo);
   const workload = developers
     .map((dev) => ({
       dev,
@@ -52,6 +59,14 @@ export function AdminDashboard({
               label={STATUS_LABEL[status]}
               value={statusCounts[status]}
               icon={STATUS_ICON[status]}
+              // A coluna "Concluído" é uma janela móvel: o que passa dos 7 dias
+              // sai do quadro. Dizer isso aqui evita que o número pareça o
+              // total de tudo o que a equipe já entregou.
+              hint={
+                status === "CONCLUIDO"
+                  ? `últimos ${DIAS_ATE_ARQUIVAR} dias`
+                  : undefined
+              }
             />
           )
         )}
@@ -62,6 +77,10 @@ export function AdminDashboard({
           tone={overdueCount > 0 ? "danger" : "default"}
         />
       </div>
+
+      <MetricasCards tasks={tasks} comHistorico={comHistorico} />
+
+      <GraficoVelocidade semanas={entregasPorSemana(comHistorico)} />
 
       <Card>
         <CardHeader>
