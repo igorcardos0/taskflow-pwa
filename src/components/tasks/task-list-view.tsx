@@ -101,15 +101,20 @@ export function TaskListView({
   }
 
   return (
+    // "Projeto" e "Tempo" só aparecem em telas bem largas — nos demais
+    // tamanhos (inclusive notebook, onde o menu lateral já toma parte da
+    // largura) elas só forçariam o scroll lateral da tabela.
     <div className="overflow-x-auto rounded-xl border bg-card">
-      <Table>
+      <Table className="text-xs sm:text-sm">
         <TableHeader>
           <TableRow>
-            <TableHead>Título</TableHead>
-            <TableHead>Categoria</TableHead>
-            <TableHead>Projeto</TableHead>
-            <TableHead>Responsável</TableHead>
-            <TableHead>
+            <TableHead className="px-2.5 py-2">Título</TableHead>
+            <TableHead className="px-2.5 py-2">Categoria</TableHead>
+            <TableHead className="hidden px-2.5 py-2 2xl:table-cell">
+              Projeto
+            </TableHead>
+            <TableHead className="px-2.5 py-2">Responsável</TableHead>
+            <TableHead className="px-2.5 py-2">
               <SortButton
                 column="prioridade"
                 label="Prioridade"
@@ -118,9 +123,11 @@ export function TaskListView({
                 onToggle={toggleSort}
               />
             </TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Tempo</TableHead>
-            <TableHead>
+            <TableHead className="px-2.5 py-2">Status</TableHead>
+            <TableHead className="hidden px-2.5 py-2 2xl:table-cell">
+              Tempo
+            </TableHead>
+            <TableHead className="px-2.5 py-2">
               <SortButton
                 column="prazo"
                 label="Prazo"
@@ -145,38 +152,42 @@ export function TaskListView({
             const overdue = isOverdue(task);
             return (
               <TableRow key={task.id}>
-                <TableCell>
+                <TableCell className="max-w-40 px-2.5 py-2 sm:max-w-55 lg:max-w-xs">
                   <TaskDetailTrigger
                     taskId={task.id}
-                    className="font-medium hover:underline"
+                    className="block truncate font-medium hover:underline"
                   >
                     {task.titulo}
                   </TaskDetailTrigger>
                 </TableCell>
-                <TableCell>
+                <TableCell className="px-2.5 py-2">
                   {categoria ? <CategoriaBadge nome={categoria.nome} /> : "—"}
                 </TableCell>
-                <TableCell className="text-muted-foreground">{task.projeto}</TableCell>
-                <TableCell>
+                <TableCell className="hidden px-2.5 py-2 text-muted-foreground 2xl:table-cell">
+                  {task.projeto}
+                </TableCell>
+                <TableCell className="max-w-35 px-2.5 py-2">
                   {responsavel && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 whitespace-nowrap">
                       <UserAvatar nome={responsavel.nome} />
-                      <span className="text-sm">{responsavel.nome}</span>
+                      <span className="truncate text-sm">
+                        {responsavel.nome}
+                      </span>
                     </div>
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell className="px-2.5 py-2">
                   <PriorityBadge priority={task.prioridade} />
                 </TableCell>
-                <TableCell>
+                <TableCell className="px-2.5 py-2">
                   <StatusBadge status={task.status} />
                 </TableCell>
-                <TableCell>
+                <TableCell className="hidden px-2.5 py-2 2xl:table-cell">
                   <TempoResumo task={task} />
                 </TableCell>
                 <TableCell
                   className={cn(
-                    "font-medium",
+                    "whitespace-nowrap px-2.5 py-2 font-medium",
                     overdue ? "text-red-600 dark:text-red-400" : ""
                   )}
                 >

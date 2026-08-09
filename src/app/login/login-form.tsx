@@ -60,9 +60,9 @@ export function LoginForm() {
           setAnimacaoConcluida(false);
           setTentou(true);
         }}
-        className="space-y-4"
+        className="space-y-3"
       >
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <Label htmlFor="email">Email</Label>
           <Input
             id="email"
@@ -75,7 +75,7 @@ export function LoginForm() {
             required
           />
         </div>
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <Label htmlFor="senha">Senha</Label>
           <Input
             id="senha"
@@ -102,7 +102,7 @@ export function LoginForm() {
         </Button>
 
         {(MODO_DEMO || process.env.NODE_ENV !== "production") && (
-          <div className="space-y-2 border-t pt-4">
+          <div className="space-y-2 border-t pt-3">
             <p className="text-xs text-muted-foreground">
               Contas de teste — clique para preencher:
             </p>
