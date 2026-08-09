@@ -152,7 +152,7 @@ export async function decryptVaultToken(
 
 /** Emite o token de step-up do cofre. Só o modo demonstração usa isso. */
 export async function assinarTokenVaultDemo(usuarioId: string) {
-  const expiraEm = new Date(Date.now() + 15 * 60 * 1000);
+  const expiraEm = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   const vaultToken = await new SignJWT({
     sub: usuarioId,
     finalidade: "cofre",

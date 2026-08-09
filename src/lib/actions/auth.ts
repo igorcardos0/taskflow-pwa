@@ -4,7 +4,7 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import * as api from "@/lib/api";
 import { mensagemDe } from "@/lib/api/errors";
-import { createSession, deleteSession } from "@/lib/session";
+import { createSession, createVaultToken, deleteSession } from "@/lib/session";
 
 const LoginSchema = z.object({
   email: z.email({ message: "Informe um email válido." }),
@@ -44,6 +44,9 @@ export async function login(
   }
 
   await createSession(sessao.accessToken, sessao.expiraEm);
+  // A senha acabou de ser digitada: aproveita e já libera o cofre por um
+  // tempo, sem pedir a mesma senha de novo na sequência.
+  await createVaultToken(sessao.vaultToken, sessao.vaultExpiraEm);
 
   return { ok: true };
 }

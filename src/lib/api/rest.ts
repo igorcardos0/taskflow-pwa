@@ -30,6 +30,9 @@ import type {
 export interface RespostaLogin {
   accessToken: string;
   expiraEm: string;
+  /** Step-up do cofre já emitido no login — a senha acabou de ser digitada. */
+  vaultToken: string;
+  vaultExpiraEm: string;
   usuario: User;
 }
 

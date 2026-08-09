@@ -157,11 +157,23 @@ export async function login(
     tv: 0,
   });
 
+  // A senha acabou de ser conferida — já emite o step-up do cofre junto,
+  // como a API real faz.
+  const { vaultToken, expiraEm: vaultExpiraEm } = await assinarTokenVaultDemo(
+    usuario.id,
+  );
+
   // Grava já no login: assim o sandbox nasce junto com a sessão, e quem entrar
   // depois de um deploy novo não fica com um cookie de estado órfão.
   await salvarEstado(estado);
 
-  return { accessToken, expiraEm, usuario: publico(usuario) };
+  return {
+    accessToken,
+    expiraEm,
+    vaultToken,
+    vaultExpiraEm,
+    usuario: publico(usuario),
+  };
 }
 
 export async function me(): Promise<User> {
