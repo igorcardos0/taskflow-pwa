@@ -32,6 +32,8 @@ export interface User {
   isAdmin: boolean;
   ativo: boolean;
   criadoEm: string;
+  /** URL absoluta da foto de perfil; `null` cai no fallback de iniciais. */
+  avatarUrl: string | null;
 }
 
 /**

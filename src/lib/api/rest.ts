@@ -1,5 +1,5 @@
 import "server-only";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, apiUpload } from "@/lib/api/client";
 import type {
   Cargo,
   Categoria,
@@ -104,6 +104,23 @@ export function toggleUserAtivo(id: string, ativo: boolean) {
 
 export function updateProfile(nome: string) {
   return apiFetch<User>("/usuarios/me", { method: "PATCH", body: { nome } });
+}
+
+export function uploadAvatar(formData: FormData) {
+  return apiUpload<User>("/usuarios/me/avatar", formData);
+}
+
+export function removeAvatar() {
+  return apiFetch<void>("/usuarios/me/avatar", { method: "DELETE" });
+}
+
+/** Admin trocando a foto de outro usuário — mesmas regras do upload próprio. */
+export function uploadUserAvatar(id: string, formData: FormData) {
+  return apiUpload<User>(`/usuarios/${id}/avatar`, formData);
+}
+
+export function removeUserAvatar(id: string) {
+  return apiFetch<void>(`/usuarios/${id}/avatar`, { method: "DELETE" });
 }
 
 export function changePassword(senhaAtual: string, novaSenha: string) {

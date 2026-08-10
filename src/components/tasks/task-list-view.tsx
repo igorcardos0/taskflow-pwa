@@ -169,7 +169,10 @@ export function TaskListView({
                 <TableCell className="max-w-35 px-2.5 py-2">
                   {responsavel && (
                     <div className="flex items-center gap-1.5 whitespace-nowrap">
-                      <UserAvatar nome={responsavel.nome} />
+                      <UserAvatar
+                        nome={responsavel.nome}
+                        avatarUrl={responsavel.avatarUrl}
+                      />
                       <span className="truncate text-sm">
                         {responsavel.nome}
                       </span>

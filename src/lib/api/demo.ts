@@ -73,6 +73,7 @@ function publico(usuario: UsuarioDemo): User {
     isAdmin: usuario.isAdmin,
     ativo: usuario.ativo,
     criadoEm: usuario.criadoEm,
+    avatarUrl: usuario.avatarUrl,
   };
 }
 
@@ -103,6 +104,7 @@ async function usuarioAtual(estado: EstadoDemo) {
       isAdmin: sessao.isAdmin,
       ativo: true,
       criadoEm: new Date().toISOString(),
+      avatarUrl: null,
     };
     estado.usuarios.push(reconstruido);
     return reconstruido;
@@ -258,6 +260,7 @@ export async function createUser(input: {
     isAdmin: input.isAdmin,
     ativo: true,
     criadoEm: new Date().toISOString(),
+    avatarUrl: null,
   };
   estado.usuarios.push(usuario);
   await salvarEstado(estado);
@@ -318,6 +321,44 @@ export async function updateProfile(nome: string): Promise<User> {
   await salvarEstado(estado);
 
   return publico(atual);
+}
+
+/**
+ * O upload de verdade grava em disco pela API; o sandbox não tem onde guardar
+ * um arquivo (o estado inteiro vive num cookie de ~4KB — ver `demo-estado.ts`).
+ * Mesmo tratamento do `enviarPushTeste`: falha explicando o motivo, em vez de
+ * fingir que funcionou.
+ */
+export async function uploadAvatar(): Promise<User> {
+  throw new ApiError(
+    503,
+    "AVATAR_INDISPONIVEL",
+    "Foto de perfil depende do backend, que ainda está em desenvolvimento.",
+  );
+}
+
+export async function removeAvatar(): Promise<void> {
+  throw new ApiError(
+    503,
+    "AVATAR_INDISPONIVEL",
+    "Foto de perfil depende do backend, que ainda está em desenvolvimento.",
+  );
+}
+
+export async function uploadUserAvatar(): Promise<User> {
+  throw new ApiError(
+    503,
+    "AVATAR_INDISPONIVEL",
+    "Foto de perfil depende do backend, que ainda está em desenvolvimento.",
+  );
+}
+
+export async function removeUserAvatar(): Promise<void> {
+  throw new ApiError(
+    503,
+    "AVATAR_INDISPONIVEL",
+    "Foto de perfil depende do backend, que ainda está em desenvolvimento.",
+  );
 }
 
 export async function changePassword(

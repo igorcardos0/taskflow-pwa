@@ -46,11 +46,18 @@ export function TaskCard({
         openTask(task.id);
       }}
       className={cn(
-        "cursor-pointer gap-2 py-3 transition-colors hover:ring-brand/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+        "relative cursor-pointer gap-2 py-3 transition-colors hover:ring-brand/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
         overdue && "ring-red-500/40 dark:ring-red-500/30",
         className
       )}
     >
+      {responsavel && (
+        <UserAvatar
+          nome={responsavel.nome}
+          avatarUrl={responsavel.avatarUrl}
+          className="absolute right-2 bottom-2 size-10"
+        />
+      )}
       <CardContent className="space-y-2 px-3">
         <div className="flex items-start justify-between gap-2">
           <p className="text-left text-sm font-medium leading-snug">
@@ -59,9 +66,8 @@ export function TaskCard({
         </div>
         <p className="truncate text-xs text-muted-foreground">{task.projeto}</p>
         {categoria && <CategoriaBadge nome={categoria.nome} />}
-        <div className="flex items-center justify-between pt-1">
+        <div className="pt-1">
           <PriorityBadge priority={task.prioridade} />
-          {responsavel && <UserAvatar nome={responsavel.nome} />}
         </div>
         {currentUser && (
           <CronometroBotao task={task} currentUser={currentUser} />

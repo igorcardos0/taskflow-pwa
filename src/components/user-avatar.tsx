@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
 function initials(nome: string) {
@@ -10,16 +10,20 @@ function initials(nome: string) {
 
 export function UserAvatar({
   nome,
+  avatarUrl,
   className,
   tone = "muted",
 }: {
   nome: string;
+  /** `null`/ausente cai no fallback de iniciais. */
+  avatarUrl?: string | null;
   className?: string;
   /** `primary` destaca o avatar do usuário logado no topo da tela. */
   tone?: "muted" | "primary";
 }) {
   return (
     <Avatar className={cn("size-7", className)}>
+      {avatarUrl && <AvatarImage src={avatarUrl} alt={nome} />}
       <AvatarFallback
         className={cn(
           "text-xs font-semibold",

@@ -143,6 +143,71 @@ export async function updateProfileAction(
   return { success: true };
 }
 
+export async function uploadAvatarAction(
+  _prevState: UserFormState,
+  formData: FormData
+): Promise<UserFormState> {
+  const arquivo = formData.get("arquivo");
+  if (!(arquivo instanceof File) || arquivo.size === 0) {
+    return { error: "Selecione uma imagem." };
+  }
+
+  try {
+    await api.uploadAvatar(formData);
+  } catch (erro) {
+    return toFormState(erro);
+  }
+
+  // Layout inteiro, não só "/settings": o avatar aparece no menu do topo e em
+  // toda task atribuída ao usuário, em qualquer página.
+  revalidatePath("/", "layout");
+  return { success: true };
+}
+
+export async function removeAvatarAction(): Promise<ResultadoAcao> {
+  try {
+    await api.removeAvatar();
+  } catch (erro) {
+    return { ok: false, mensagem: mensagemDe(erro) };
+  }
+
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Admin trocando a foto de outro usuário, a partir da tabela do time. */
+export async function uploadUserAvatarAction(
+  userId: string,
+  formData: FormData
+): Promise<ResultadoAcao> {
+  const arquivo = formData.get("arquivo");
+  if (!(arquivo instanceof File) || arquivo.size === 0) {
+    return { ok: false, mensagem: "Selecione uma imagem." };
+  }
+
+  try {
+    await api.uploadUserAvatar(userId, formData);
+  } catch (erro) {
+    return { ok: false, mensagem: mensagemDe(erro) };
+  }
+
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function removeUserAvatarAction(
+  userId: string
+): Promise<ResultadoAcao> {
+  try {
+    await api.removeUserAvatar(userId);
+  } catch (erro) {
+    return { ok: false, mensagem: mensagemDe(erro) };
+  }
+
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 export async function changePasswordAction(
   _prevState: UserFormState,
   formData: FormData

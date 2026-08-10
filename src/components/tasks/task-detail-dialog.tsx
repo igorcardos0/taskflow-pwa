@@ -132,7 +132,10 @@ export function TaskDetailDialog({
               <dd className="mt-1 flex items-center gap-2 font-medium">
                 {responsavel && (
                   <>
-                    <UserAvatar nome={responsavel.nome} />
+                    <UserAvatar
+                      nome={responsavel.nome}
+                      avatarUrl={responsavel.avatarUrl}
+                    />
                     {responsavel.nome}
                   </>
                 )}

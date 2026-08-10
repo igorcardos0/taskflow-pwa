@@ -14,7 +14,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { UserAvatar } from "@/components/user-avatar";
+import { UserAvatarEditor } from "@/components/team/user-avatar-editor";
 import { UserFormDialog } from "@/components/team/user-form-dialog";
 import { toggleUserActiveAction } from "@/lib/actions/users";
 import { CARGO_LABEL } from "@/lib/types";
@@ -58,7 +58,11 @@ export function UsersTable({
             <TableRow key={user.id}>
               <TableCell>
                 <div className="flex items-center gap-2">
-                  <UserAvatar nome={user.nome} />
+                  <UserAvatarEditor
+                    userId={user.id}
+                    nome={user.nome}
+                    avatarUrl={user.avatarUrl}
+                  />
                   <span className="font-medium">{user.nome}</span>
                 </div>
               </TableCell>

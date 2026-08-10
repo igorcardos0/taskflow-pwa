@@ -2,6 +2,7 @@ import { getCurrentUser } from "@/lib/dal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/app/page-header";
 import { GerenciadorPush } from "@/components/pwa/gerenciador-push";
+import { AvatarUploader } from "@/components/settings/avatar-uploader";
 import { ProfileForm } from "@/components/settings/profile-form";
 import { ChangePasswordForm } from "@/components/settings/change-password-form";
 
@@ -19,7 +20,8 @@ export default async function SettingsPage() {
         <CardHeader>
           <CardTitle>Perfil</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-6">
+          <AvatarUploader nome={user.nome} avatarUrl={user.avatarUrl} />
           <ProfileForm nome={user.nome} email={user.email} />
         </CardContent>
       </Card>

@@ -85,3 +85,29 @@ export async function apiFetch<T>(
   const corpo = await resposta.text();
   return (corpo ? JSON.parse(corpo) : null) as T;
 }
+
+/**
+ * Upload multipart — `apiFetch` sempre serializa o corpo como JSON, o que não
+ * serve para um `File`. Sem `Content-Type` explícito: o `fetch` calcula o
+ * boundary do `multipart/form-data` sozinho a partir do `FormData`.
+ */
+export async function apiUpload<T>(
+  caminho: string,
+  formData: FormData,
+): Promise<T> {
+  const token = await getSessionCookieValue();
+  if (!token) redirect("/login");
+
+  const resposta = await fetch(`${BASE}${caminho}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData,
+    cache: "no-store",
+  });
+
+  if (resposta.status === 401) redirect("/logout");
+  if (!resposta.ok) throw await ApiError.deResposta(resposta);
+
+  const corpo = await resposta.text();
+  return (corpo ? JSON.parse(corpo) : null) as T;
+}

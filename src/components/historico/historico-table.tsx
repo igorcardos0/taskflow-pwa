@@ -109,7 +109,11 @@ export function HistoricoTable({
                 <TableCell className="max-w-28 px-2 py-1.5">
                   {responsavel && (
                     <span className="flex items-center gap-1.5 whitespace-nowrap">
-                      <UserAvatar nome={responsavel.nome} className="size-6" />
+                      <UserAvatar
+                        nome={responsavel.nome}
+                        avatarUrl={responsavel.avatarUrl}
+                        className="size-6"
+                      />
                       <span className="truncate">{responsavel.nome}</span>
                     </span>
                   )}

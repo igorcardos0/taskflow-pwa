@@ -95,7 +95,7 @@ export function AdminDashboard({
               className="flex items-center justify-between gap-3 rounded-lg border border-transparent px-2 py-2 transition-colors hover:border-border hover:bg-muted/40"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <UserAvatar nome={dev.nome} />
+                <UserAvatar nome={dev.nome} avatarUrl={dev.avatarUrl} />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{dev.nome}</p>
                   <p className="truncate text-xs text-muted-foreground">

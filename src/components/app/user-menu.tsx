@@ -28,7 +28,12 @@ export function UserMenu({ user }: { user: User }) {
           />
         }
       >
-        <UserAvatar nome={user.nome} tone="primary" className="size-8" />
+        <UserAvatar
+          nome={user.nome}
+          avatarUrl={user.avatarUrl}
+          tone="primary"
+          className="size-8"
+        />
         <span className="sr-only">{user.nome}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
@@ -50,6 +55,7 @@ export function UserMenu({ user }: { user: User }) {
         <form action={logout}>
           <DropdownMenuItem
             variant="destructive"
+            nativeButton
             render={<button type="submit" className="w-full text-left" />}
           >
             <LogOutIcon />

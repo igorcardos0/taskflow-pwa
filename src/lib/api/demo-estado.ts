@@ -113,6 +113,7 @@ export function estadoInicial(): EstadoDemo {
       ...usuario,
       ativo: true,
       criadoEm: agora,
+      avatarUrl: null,
     })),
     categorias: CATEGORIAS_DEMO.map((categoria) => ({
       ...categoria,
